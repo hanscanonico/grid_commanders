@@ -147,6 +147,15 @@ static func validate(data: Dictionary) -> String:
 		return "save names no campaign"
 	if String(data["campaign_id"]) == "":
 		return "save names an empty campaign"
+	for section_error: Callable in [_progress_error, _battle_error, _flags_error, _roster_error]:
+		var error: String = section_error.call(data)
+		if error != "":
+			return error
+	return ""
+
+
+## Why this profile's missions, unlocked and cleared, are not a campaign's, or "".
+static func _progress_error(data: Dictionary) -> String:
 	if not data.has("unlocked") or not (data["unlocked"] is Array):
 		return "save has no unlocked list"
 	for entry in data["unlocked"]:
@@ -165,6 +174,11 @@ static func validate(data: Dictionary) -> String:
 			return "record for '%s' holds %d stars" % [key, int(record["stars"])]
 	if data["unlocked"].is_empty() and records.is_empty():
 		return "save has neither an unlocked mission nor a cleared one"
+	return ""
+
+
+## Why this profile's battle in progress is not one, or "".
+static func _battle_error(data: Dictionary) -> String:
 	if data.has("battle") and not (data["battle"] is Dictionary):
 		return "save holds a battle that is not a snapshot"
 	if data.has("battle") and String(data.get("active_mission", "")) == "":
@@ -177,8 +191,7 @@ static func validate(data: Dictionary) -> String:
 		var error := MissionProgress.tally_error(data["mission_progress"])
 		if error != "":
 			return error
-	var ledger := _flags_error(data)
-	return ledger if ledger != "" else _roster_error(data)
+	return ""
 
 
 ## Why this profile's ledger is not one, or "". Tolerant of a fact no mission

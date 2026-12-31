@@ -36,10 +36,9 @@ jobs:
         with:
           python-version: "3.12"
 
-      # gdlint and gdformat, the `lint` and `format-check` steps. Pinned: 4.8.0 counts
-      # methods and returns more strictly, and fails files that have not changed.
+      # gdlint and gdformat, the `lint` and `format-check` steps.
       - name: Install gdtoolkit
-        run: pip install "gdtoolkit==4.5.0"
+        run: pip install "gdtoolkit==4.*"
 
       # The engine links against these even with --headless.
       - name: Install engine runtime libraries

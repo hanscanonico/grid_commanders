@@ -104,6 +104,23 @@ const _DIGEST_PRIME := 16381
 ## integer for the sort below cannot make two different cells collide.
 const _CELL_STRIDE := 4096
 
+## What each command is called in a replay. Read in order, so a command that extends
+## another has to stand before it.
+static var _kinds: Dictionary[Script, String] = {
+	MissionEventCommand: "event",
+	AttackCommand: "attack",
+	CaptureCommand: "capture",
+	BuildCommand: "build",
+	PowerCommand: "power",
+	EndTurnCommand: "end_turn",
+	DiveCommand: "dive",
+	DropCommand: "drop",
+	JoinCommand: "join",
+	LoadCommand: "load",
+	SupplyCommand: "supply",
+	MoveCommand: "move",
+}
+
 
 ## One replay, read back: the header line and the commands under it.
 class Replay:
@@ -319,30 +336,9 @@ static func _movement_from(state: GameState, kind: String, entry: Dictionary) ->
 ## unlike the Balance Lab's log beside it: these names are a *format*, so a file
 ## renamed for tidiness must not quietly stop older replays loading.
 static func name_of(command: Command) -> String:
-	if command is MissionEventCommand:
-		return "event"
-	if command is AttackCommand:
-		return "attack"
-	if command is CaptureCommand:
-		return "capture"
-	if command is BuildCommand:
-		return "build"
-	if command is PowerCommand:
-		return "power"
-	if command is EndTurnCommand:
-		return "end_turn"
-	if command is DiveCommand:
-		return "dive"
-	if command is DropCommand:
-		return "drop"
-	if command is JoinCommand:
-		return "join"
-	if command is LoadCommand:
-		return "load"
-	if command is SupplyCommand:
-		return "supply"
-	if command is MoveCommand:
-		return "move"
+	for type: Script in _kinds:
+		if is_instance_of(command, type):
+			return _kinds[type]
 	return ""
 
 
