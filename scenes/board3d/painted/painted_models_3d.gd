@@ -91,6 +91,8 @@ static func material_for(
 	material.shader = SHADER
 	material.set_shader_parameter(&"paint", model.paint)
 	material.set_shader_parameter(&"normals", model.normals)
+	material.set_shader_parameter(&"metal", 1.0 if folder == UNITS else 0.0)
+	material.set_shader_parameter(&"cloth", folder == GENERALS)
 	if model.markers.has(EMBLEM) and model.markers.has(EMBLEM_EDGE):
 		material.set_shader_parameter(&"emblem_centre", model.markers[EMBLEM])
 		var radius := model.markers[EMBLEM].distance_to(model.markers[EMBLEM_EDGE])

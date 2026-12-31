@@ -8,6 +8,8 @@ const SCREENSHOT_ARG := "--screenshot"
 ## own checks run on this same frame (see `gate`), so what is measured and what
 ## is photographed are one layout rather than two.
 const SETTLE_FRAMES := 8
+## `--settle=90` waits longer, for a frame whose light takes time to build.
+const SETTLE_ARG := "--settle"
 
 
 ## The path `--screenshot=` asked for, or "" on an ordinary run. A scene that
@@ -24,7 +26,8 @@ static func requested() -> String:
 ## smoke batch (BattleCaptureBatch) — so the shutter discipline byte-stable
 ## captures depend on has exactly one spelling.
 static func save_frame(node: Node, path: String, gate: Callable = Callable()) -> bool:
-	for i in SETTLE_FRAMES:
+	var asked := CmdArgs.value(CmdArgs.user(), SETTLE_ARG).to_int()
+	for i in maxi(SETTLE_FRAMES, asked):
 		await node.get_tree().process_frame
 	if gate.is_valid():
 		var passed: bool = gate.call()

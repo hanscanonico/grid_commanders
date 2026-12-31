@@ -1,6 +1,6 @@
 class_name CommanderFigure3D
 extends RefCounted
-## A general as a chibi low-poly figure: the meshes `CommanderActor3D` hangs on
+## A general as a small low-poly figure, for `--art=code`: the meshes `CommanderActor3D` hangs on
 ## its pivots, built from a `CommanderLooks3D` look and the army's theme. Node-
 ## free, so the figure's geometry is checkable without a scene.
 ##

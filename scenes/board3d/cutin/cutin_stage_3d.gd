@@ -21,6 +21,13 @@ const FAR := 400.0
 const KEY_COLOUR := Color("#fff0dc")
 const FILL_COLOUR := Color("#b9cdf0")
 const AMBIENT := Color("#c2d0e6")
+## How far the stage's lens throws its background out of focus, against the board's.
+const LENS_SHALLOW := 1.2
+## The haze that parts the squads from the hills, over whatever the mood brings.
+const STAGE_HAZE := 0.0032
+## The stage's sun stands where the shots want it, never behind them, but as low as
+## the board's.
+const KEY_YAW := -32.0
 
 ## True while a 3D cut-in is playing, from its first frame to its last — the
 ## board holds `V`, `C` and `B` under it, as it does under a story scene.
@@ -28,6 +35,12 @@ var rolling := false
 ## True while the stage has the lens.
 var on_air := false
 var camera: Camera3D
+
+## The mood the board is in, worn here too: set before a cut-in is dressed.
+var mood: BoardMood3D:
+	set(value):
+		mood = value
+		_wear_mood()
 
 var _board_lens: Camera3D
 var _board_sun: DirectionalLight3D
@@ -38,6 +51,13 @@ var _materials: Array[Material] = []
 var _dressing: Node3D
 var _water: ShaderMaterial
 var _kept: Array[Material] = []
+var _key: DirectionalLight3D
+var _fill: DirectionalLight3D
+## Under Forward+: the open sky, the lens, the rain, and each plot's own water.
+var _sky: ShaderMaterial
+var _glass: CameraAttributesPractical
+var _rain: RainVeil3D
+var _pools: Array[ShaderMaterial] = []
 
 
 ## `board_lens` gets the lens back on `leave`; the board's own sun is put out
@@ -69,6 +89,13 @@ func setup(
 	add_child(camera)
 	add_child(StageBackdrop3D.build())
 	_add_lights()
+	if RenderTier.cinematic():
+		_glass = CameraAttributesPractical.new()
+		camera.attributes = _glass
+		_rain = RainVeil3D.new()
+		add_child(_rain)
+		Settings.graphics_changed.connect(_wear_tier)
+		_wear_tier()
 	_keep_shaders()
 	_dressing = Node3D.new()
 	_dressing.name = "Dressing"
@@ -102,10 +129,13 @@ func leave() -> void:
 ## still over the sea is the same still every run.
 func set_clock(t: float) -> void:
 	_water.set_shader_parameter(&"clock", t)
+	for pool in _pools:
+		pool.set_shader_parameter(&"clock", t)
 
 
 ## Frees everything the last cut-in stood on the stage.
 func clear() -> void:
+	_pools.clear()
 	for child in _dressing.get_children():
 		_dressing.remove_child(child)
 		child.queue_free()
@@ -119,6 +149,8 @@ func plot(
 	var built := StagePlot3D.new()
 	_dressing.add_child(built)
 	built.setup(terrain, ground, owner, _db, side, _materials)
+	if built.water != null:
+		_pools.append(built.water)
 	return built
 
 
@@ -148,6 +180,9 @@ func frame(eye: Vector3, target: Vector3) -> void:
 	if eye.is_equal_approx(target):
 		return
 	camera.look_at_from_position(to_global(eye), to_global(target), Vector3.UP)
+	if _glass != null:
+		BoardAtmosphere3D.focus(_glass, eye.distance_to(target), LENS_SHALLOW)
+		_rain.follow(camera, eye.distance_to(target))
 
 
 ## A stage point on the screen, for a label pinned over it.
@@ -160,7 +195,32 @@ func sees(point: Vector3) -> bool:
 	return not camera.is_position_behind(to_global(point))
 
 
+## The board's light on the stage: its sun's height and colour, its sky, its rain.
+func _wear_mood() -> void:
+	if mood == null or not RenderTier.cinematic():
+		return
+	_key.light_color = mood.sun_colour
+	_key.light_energy = mood.sun_energy * 1.1
+	_key.rotation_degrees = Vector3(mood.sun_angle.x * 0.8, KEY_YAW, 0.0)
+	_fill.light_color = mood.sky_top.lerp(Color.WHITE, 0.5)
+	_fill.light_energy = 0.16
+	BoardAtmosphere3D.paint_sky(_sky, mood)
+	BoardAtmosphere3D.light_environment(camera.environment, mood)
+	camera.environment.fog_enabled = true
+	camera.environment.fog_density = STAGE_HAZE + mood.haze
+	_rain.strength = mood.rain
+
+
+func _wear_tier() -> void:
+	CinematicQuality.dress(camera.environment, Settings.graphics)
+
+
 func _environment() -> Environment:
+	if RenderTier.cinematic():
+		_sky = ShaderMaterial.new()
+		_sky.shader = BoardAtmosphere3D.SKY
+		_sky.set_shader_parameter(&"indoors", false)
+		return BoardAtmosphere3D.make_environment(_sky)
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = StageBackdrop3D.HORIZON
@@ -203,9 +263,15 @@ func _add_lights() -> void:
 	key.light_energy = 0.78
 	key.shadow_enabled = true
 	add_child(key)
+	_key = key
+	if RenderTier.cinematic():
+		key.light_angular_distance = 0.8
+		key.directional_shadow_max_distance = 45.0
+		key.shadow_normal_bias = 1.2
 	var fill := DirectionalLight3D.new()
 	fill.name = "Fill"
 	fill.rotation_degrees = Vector3(-28.0, 150.0, 0.0)
 	fill.light_color = FILL_COLOUR
 	fill.light_energy = 0.22
 	add_child(fill)
+	_fill = fill

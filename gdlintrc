@@ -67,7 +67,11 @@ max-returns: 11
 # commander plan's D1 rejects. It crossed the ceiling at 23 when the AI-advice
 # hooks landed (stand_value, build_bias, retreat_hp_delta). The ceiling itself
 # does not move, so every facade-shaped class is still held to 21.
-max-public-methods: 22
+#
+# 22 -> 27 with gdtoolkit 4.8, which counts static functions where 4.5 did not. No
+# class grew: the ceiling is re-measured under the new count, off the widest class
+# as ever, which is now scenes/common/ui_theme.gd, a recipe book of statics alone.
+max-public-methods: 27
 
 # Ratchet, not a target: scenes/battle/battle.gd is the longest file and is
 # being split a responsibility at a time. Set at its current length so the file

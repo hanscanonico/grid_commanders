@@ -27,6 +27,8 @@ signal board_view_changed
 ## Menu motion was turned on or off. The main menu's drifting backdrop answers on
 ## the press, though the row that turns it is on the Settings page over it.
 signal menu_animations_changed
+## The Graphics tier moved: whatever is drawn in 3D re-dresses itself on the press.
+signal graphics_changed
 
 const SETTINGS_PATH := "user://settings.cfg"
 ## Where an unreadable settings file is kept when one has to be written over. See
@@ -69,6 +71,7 @@ const PINNED_BOARD_3D := false
 ## The key F11 is bound to. Named here because this file both listens for it and
 ## owns what it changes.
 const FULLSCREEN_ACTION := &"toggle_fullscreen"
+const GRAPHICS_KEY := "graphics"
 const HINTS_KEY := "hints_retired"
 const MATCH_SETUP_KEY := "match_setup"
 ## Overrides the stored tier for one launch, in the family of --map / --fog /
@@ -86,6 +89,8 @@ const MUTE_ARG := "--mute"
 ## `--view=3d` or `--view=2d`: which board a launch is played on, never written
 ## back — how a capture photographs the 3D board.
 const VIEW_ARG := "--view="
+## `--graphics=ultra`: the tier one launch draws at, never written back.
+const GRAPHICS_ARG := "--graphics="
 
 ## How loud the game plays, quietest step last. The master bus is the whole
 ## surface — music and effects come down together — because the complaint this
@@ -128,6 +133,9 @@ const END_TURN_ROW := &"end_turn_confirm"
 ## which lists these same rows (`value_actions`).
 const WINDOW_ROW := &"window"
 const VALUE_ROWS: Array[StringName] = [SPEED_ROW, SOUND_ROW, END_TURN_ROW, WINDOW_ROW]
+## How much the desktop renderer spends on the 3D board (`RenderTier`). On the main
+## menu's Settings page, and only where that renderer is the one drawing.
+const GRAPHICS_ROW := &"graphics"
 ## The two motion preferences, offered on the main menu's Settings page only
 ## (`menu_page_actions`): they are the device's, not a match's, so they left the
 ## setup panel, and the pause menu has no room a battle would miss them from.
@@ -173,6 +181,9 @@ var fullscreen := DEFAULT_FULLSCREEN
 ## draw one match, and nothing under core/ or ai/ learns which one is up.
 var board_3d := DEFAULT_BOARD_3D
 
+## Which `RenderTier` the 3D board is drawn at.
+var graphics: StringName = RenderTier.DEFAULT
+
 ## Which first-match hints this player has already performed their way out of —
 ## `TutorialHints` ids, retired for good. MissionStrip reads it to pick what to
 ## teach next and stops drawing itself once it holds them all.
@@ -198,6 +209,7 @@ var _flag_wins := false
 var _anim_flag_wins := false
 var _volume_flag_wins := false
 var _view_flag_wins := false
+var _graphics_flag_wins := false
 
 
 func _ready() -> void:
@@ -261,6 +273,14 @@ func set_board_3d(enabled: bool) -> void:
 		_save()
 
 
+## Changes the Graphics tier, tells whatever is on screen and writes it back.
+func set_graphics(id: StringName) -> void:
+	graphics = RenderTier.known(id)
+	graphics_changed.emit()
+	if _persistent:
+		_save()
+
+
 ## The value rows this device offers, in the order they are shown. Every one of
 ## them on a desktop; a phone drops the Window row, its game filling the screen
 ## whatever anyone prefers (mobile plan D5).
@@ -287,6 +307,8 @@ func value_actions(except: Array[StringName] = []) -> Array[Dictionary]:
 ## holds, then the two motion rows only that page offers.
 func menu_page_actions() -> Array[Dictionary]:
 	var actions := value_actions([SPEED_ROW])
+	if RenderTier.cinematic():
+		actions.append_array(_row_actions([GRAPHICS_ROW]))
 	actions.append_array(_row_actions(MENU_PAGE_ROWS))
 	return actions
 
@@ -366,6 +388,8 @@ func row_label(row: StringName) -> String:
 			return "Battle animations: %s" % ("On" if battle_animations else "Off")
 		MENU_MOTION_ROW:
 			return "Menu motion: %s" % ("On" if menu_animations else "Off")
+		GRAPHICS_ROW:
+			return "Graphics: %s" % RenderTier.label(graphics)
 	push_error("Settings: %s names no value row" % row)
 	return ""
 
@@ -388,6 +412,8 @@ func cycle_row(row: StringName, step: int = 1) -> String:
 			set_battle_animations(not battle_animations)
 		MENU_MOTION_ROW:
 			set_menu_animations(not menu_animations)
+		GRAPHICS_ROW:
+			set_graphics(RenderTier.stepped(graphics, step))
 	return row_label(row)
 
 
@@ -512,6 +538,8 @@ func pin(id: StringName) -> void:
 		_apply_volume()
 	if not _flag_wins:
 		speed = GameSpeed.by_id(id)
+	if not _graphics_flag_wins:
+		graphics = RenderTier.DEFAULT
 	# Told rather than only set: a battle may already stand on the 3D board.
 	if not _view_flag_wins and board_3d != PINNED_BOARD_3D:
 		board_3d = PINNED_BOARD_3D
@@ -553,6 +581,7 @@ func _load() -> void:
 	if stored_full is bool:
 		fullscreen = stored_full
 	board_3d = stored_view(config, board_3d)
+	graphics = RenderTier.known(StringName(str(config.get_value(SECTION, GRAPHICS_KEY, graphics))))
 	var stored_setup: Variant = config.get_value(SECTION, MATCH_SETUP_KEY, {})
 	if stored_setup is Dictionary:
 		match_setup = stored_setup
@@ -578,6 +607,7 @@ func _save() -> void:
 	config.set_value(SECTION, END_TURN_CONFIRM_KEY, end_turn_confirm)
 	config.set_value(SECTION, FULLSCREEN_KEY, fullscreen)
 	config.set_value(SECTION, BOARD_VIEW_KEY, board_3d)
+	config.set_value(SECTION, GRAPHICS_KEY, String(graphics))
 	config.set_value(SECTION, MATCH_SETUP_KEY, match_setup)
 	var hints := PackedStringArray()
 	for id in retired_hints:
@@ -717,6 +747,10 @@ func apply_args(args: PackedStringArray) -> void:
 			_persistent = false
 			board_3d = arg.get_slice("=", 1).strip_edges().to_lower() == "3d"
 			_view_flag_wins = true
+		elif arg.begins_with(GRAPHICS_ARG):
+			_persistent = false
+			graphics = RenderTier.known(StringName(arg.get_slice("=", 1).strip_edges().to_lower()))
+			_graphics_flag_wins = true
 		elif arg == MUTE_ARG:
 			# Same terms as --no-battle-anim. _ready applies the volume once this
 			# walk is over, so nothing here has to touch the bus itself.

@@ -111,6 +111,24 @@ static func pick_top(map: MapData, cell: Vector2i) -> float:
 	return MOUNTAIN_PICK if id == &"mountain" else stand_top(id)
 
 
+## The cell a pointer's ray lands on, walked down from the lens until it meets a
+## cell's surface — so a click on a mountain's shoulder picks the mountain, not the
+## plain behind it. May be off the board; the caller checks.
+static func pick_along(map: MapData, from: Vector3, along: Vector3) -> Vector2i:
+	if along.y > -0.01:
+		return Vector2i(-1, -1)
+	var t := (PICK_CEILING + 0.02 - from.y) / along.y
+	var t_end := (SEA_TOP - 0.02 - from.y) / along.y
+	while t <= t_end:
+		var point := from + along * t
+		var cell := cell_at(Vector2(point.x, point.z))
+		if point.y <= pick_top(map, cell):
+			return cell
+		t += 0.02
+	var floor_point := from + along * t_end
+	return cell_at(Vector2(floor_point.x, floor_point.z))
+
+
 ## A screen direction turned into a board direction for a camera turned
 ## `quarters` quarter-turns anticlockwise (seen from above) from looking north.
 ## Up always walks away from the camera, whichever side of the board it is on.

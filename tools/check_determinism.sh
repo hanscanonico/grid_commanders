@@ -13,7 +13,8 @@
 # one that wrote it — and it does so by construction rather than by luck: the
 # seed is pinned, so no hash-derived one enters, and nothing under core/ or ai/
 # calls a transcendental, so every number in the pair comes out of integer and
-# IEEE-754 double arithmetic any platform reproduces.
+# IEEE-754 double arithmetic any platform reproduces. Only the printing of those
+# doubles differs, which is what `trim_fractions` allows for.
 #
 # Usage:  tools/check_determinism.sh [--refresh]
 #
@@ -93,6 +94,20 @@ strip_columns() {
 	' "$src" >"$dest"
 }
 
+# Prints $1 with every fraction cut to 12 significant digits. The doubles are the
+# same everywhere, but their 15th printed digit is the platform's own rounding.
+trim_fractions() {
+	awk '{
+		out = ""
+		rest = $0
+		while (match(rest, /[0-9]+\.[0-9]+/)) {
+			out = out substr(rest, 1, RSTART - 1) sprintf("%.12g", substr(rest, RSTART, RLENGTH))
+			rest = substr(rest, RSTART + RLENGTH)
+		}
+		print out rest
+	}' "$1"
+}
+
 refresh=0
 if [[ ${1:-} == "--refresh" ]]; then
 	refresh=1
@@ -131,7 +146,8 @@ diff_golden() {
 	if [[ ! -f "$GOLDEN_DIR/$1" ]]; then
 		echo "determinism: no golden $1 — regenerate with 'make determinism REFRESH=1'" >&2
 		moved=$((moved + 1))
-	elif ! diff -u "$GOLDEN_DIR/$1" "$2"; then
+	elif ! diff -u --label "$GOLDEN_DIR/$1" --label "$2" \
+		<(trim_fractions "$GOLDEN_DIR/$1") <(trim_fractions "$2"); then
 		moved=$((moved + 1))
 	fi
 }

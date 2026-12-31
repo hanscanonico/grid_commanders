@@ -2,7 +2,7 @@
 
 from .. import figure
 
-TEXTURE = 768
+TEXTURE, NORMAL_TEXTURE, CAGE, REACH, OVER = figure.BAKE
 LOOK = figure.look(
     "dark black buzz fieldcap scar stubble mandarin plain coins",
     mood="scowl",
@@ -12,5 +12,5 @@ LOOK = figure.look(
     scar_side=-1.0,
 )
 ROLES = figure.looks_roles(LOOK)
-rig = figure.rig_figure
+rig = figure.rigger(LOOK)
 build = figure.builder(LOOK)

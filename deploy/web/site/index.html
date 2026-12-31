@@ -293,6 +293,7 @@ section { padding: clamp(56px, 8vw, 112px) 0; }
 .story { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(20px, 4vw, 64px); align-items: end; }
 .story .copy p { color: var(--paper); max-width: 56ch; }
 .story .copy p + p { margin-top: 14px; }
+.scene { width: 100%; margin-top: clamp(28px, 4vw, 48px); border-radius: 4px; }
 .staff {
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -484,37 +485,39 @@ footer { padding: 20px 0 34px; color: var(--paper-dim); font-size: 0.9rem; }
 				<p>The campaign runs for 39 missions across six acts. You command a different general most missions and fight under every flag, and what you do in one battle can change the next. A single run plays 36 of them.</p>
 			</div>
 		</div>
+		<img class="scene" src="/art/story.webp" width="1600" height="756" loading="lazy"
+			alt="A story scene on the board: Dane Ferrow stands outside a grey castle, demands road tolls from a village and presents the invoice.">
 		<div class="staff">
 			<div class="general">
-				<img src="/art/generals/mara_voss.webp" width="400" height="487" alt="Portrait of Mara Voss in a red uniform." loading="lazy">
+				<img src="/art/generals/mara_voss.webp" width="600" height="732" alt="Mara Voss, a stern officer in a red uniform and cape, with a bandolier across the chest." loading="lazy">
 				<div class="stand" style="background:var(--meridian)"></div>
 				<h3>Mara Voss</h3>
 				<p class="army">Meridian Coalition</p>
 				<p class="power"><b>Hold the Line</b>+30% defence and +40% counter damage through the opponent's next turn.</p>
 			</div>
 			<div class="general">
-				<img src="/art/generals/sera_lark.webp" width="400" height="487" alt="Portrait of Sera Lark in a blue uniform." loading="lazy">
+				<img src="/art/generals/sera_lark.webp" width="600" height="732" alt="Sera Lark, smiling in a blue uniform and bandana." loading="lazy">
 				<div class="stand" style="background:var(--aurora)"></div>
 				<h3>Sera Lark</h3>
 				<p class="army">Aurora Compact</p>
 				<p class="power"><b>Forced March</b>Every unit gains a further +1 movement this turn.</p>
 			</div>
 			<div class="general">
-				<img src="/art/generals/nia_rowan.webp" width="400" height="487" alt="Portrait of Nia Rowan in a green uniform with a monocle." loading="lazy">
+				<img src="/art/generals/nia_rowan.webp" width="600" height="732" alt="Nia Rowan in a green uniform, with a braid, a headband and a gold monocle." loading="lazy">
 				<div class="stand" style="background:var(--verdant)"></div>
 				<h3>Nia Rowan</h3>
 				<p class="army">Verdant League</p>
 				<p class="power"><b>Ghost March</b>Foot units and Recon get +1 movement and +1 vision, and woods do not block their sight.</p>
 			</div>
 			<div class="general">
-				<img src="/art/generals/lyra_quill.webp" width="400" height="487" alt="Portrait of Lyra Quill in a gold uniform with round glasses." loading="lazy">
+				<img src="/art/generals/lyra_quill.webp" width="600" height="732" alt="Lyra Quill in a gold uniform, with silver hair and round glasses." loading="lazy">
 				<div class="stand" style="background:var(--concord)"></div>
 				<h3>Lyra Quill</h3>
 				<p class="army">Gilded Concord</p>
 				<p class="power"><b>Perfect Solution</b>Every attack rolls maximum luck and gains +10% attack this turn.</p>
 			</div>
 			<div class="general">
-				<img src="/art/generals/viktor_draeg.webp" width="400" height="487" alt="Portrait of Viktor Draeg in a charcoal uniform with an eyepatch." loading="lazy">
+				<img src="/art/generals/viktor_draeg.webp" width="600" height="732" alt="Viktor Draeg in a charcoal uniform and cape, with an eyepatch, a mustache and medals." loading="lazy">
 				<div class="stand" style="background:var(--iron)"></div>
 				<h3>Viktor Draeg</h3>
 				<p class="army">Iron Dominion</p>
@@ -544,7 +547,7 @@ footer { padding: 20px 0 34px; color: var(--paper-dim); font-size: 0.9rem; }
 		<h2>Your move</h2>
 		<div class="cta">
 			<a class="play" href="/play/">Play now</a>
-			<p class="free">The first load is about 46 MB. After that, your browser keeps it.</p>
+			<p class="free">The first load is about 50 MB. After that, your browser keeps it.</p>
 		</div>
 		<p class="terms">Plays in any modern browser, with a mouse and keyboard or by touch on a phone or tablet. Fog of war is optional.</p>
 		<p class="terms">Grid Commanders is free and has no ads. It is inspired by Advance Wars and has its own art, music and generals. It is built in Godot, and the source is on <a href="https://github.com/hanscanonico/grid_commanders">GitHub</a>.</p>

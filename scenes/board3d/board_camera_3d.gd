@@ -231,7 +231,12 @@ func _outline_on(lens: Camera3D) -> Rect2:
 			rect.end,
 			Vector2(rect.position.x, rect.end.y)
 		]:
-			var spot := lens.unproject_position(Vector3(corner.x, height, corner.y))
+			var stood := Vector3(corner.x, height, corner.y)
+			# On a tall board seen close the near side is behind the lens, where a
+			# point still projects, and to nonsense.
+			if lens.is_position_behind(stood):
+				continue
+			var spot := lens.unproject_position(stood)
 			seen = Rect2(spot, Vector2.ZERO) if first else seen.expand(spot)
 			first = false
 	return seen
@@ -281,6 +286,8 @@ func _over_board(goal: Vector3, reach: float, across_axis: Vector3, ahead_axis: 
 		return goal
 	var low := INF
 	var high := -INF
+	var nearest := INF
+	var furthest := -INF
 	for corner: Vector2 in [
 		bounds.position,
 		Vector2(bounds.end.x, bounds.position.y),
@@ -290,6 +297,9 @@ func _over_board(goal: Vector3, reach: float, across_axis: Vector3, ahead_axis: 
 		var seen_as := Vector3(corner.x, 0, corner.y).dot(across_axis)
 		low = minf(low, seen_as)
 		high = maxf(high, seen_as)
+		var along := Vector3(corner.x, 0, corner.y).dot(ahead_axis)
+		nearest = minf(nearest, along)
+		furthest = maxf(furthest, along)
 	var across := _held_in(
 		goal.dot(across_axis),
 		low + KEEP_ACROSS * reach - RIM_SHOWN,
@@ -298,11 +308,12 @@ func _over_board(goal: Vector3, reach: float, across_axis: Vector3, ahead_axis: 
 	var ahead := goal.dot(ahead_axis)
 	if band.has_area():
 		var room := band.grow(-EDGE_MARGIN_PX)
-		var spot := across_axis * across + ahead_axis * ahead + Vector3.UP * goal.y
+		# Each edge is measured from over it, where the lens is sure to have it in front.
+		var spot := across_axis * across + Vector3.UP * goal.y
 		ahead = _held_in(
 			ahead,
-			_ahead_landing(spot, reach, ahead_axis, room.end.y, false),
-			_ahead_landing(spot, reach, ahead_axis, room.position.y, true)
+			_ahead_landing(spot + ahead_axis * nearest, reach, ahead_axis, room.end.y, false),
+			_ahead_landing(spot + ahead_axis * furthest, reach, ahead_axis, room.position.y, true)
 		)
 	return across_axis * across + ahead_axis * ahead + Vector3.UP * goal.y
 

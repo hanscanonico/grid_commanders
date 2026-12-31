@@ -94,6 +94,7 @@ import csv
 import hashlib
 import json
 import os
+import posixpath
 import subprocess
 import sys
 import tempfile
@@ -310,11 +311,12 @@ def resolve_out(out):
     out = out[len("res://"):] if out.startswith("res://") else out
     if out.startswith("/"):
         return "", refusal
-    parts = os.path.normpath(out).split(os.sep)
+    # Slashes on every system: the engine writes to this path, and it spells it so.
+    parts = posixpath.normpath(out.replace(os.sep, "/")).split("/")
     if parts[0] != REPORTS_ROOT:
         parts.insert(0, REPORTS_ROOT)
-    path = os.path.normpath(os.path.join(*parts))
-    if path != REPORTS_ROOT and not path.startswith(REPORTS_ROOT + os.sep):
+    path = posixpath.normpath(posixpath.join(*parts))
+    if path != REPORTS_ROOT and not path.startswith(REPORTS_ROOT + "/"):
         return "", refusal
     return path, ""
 

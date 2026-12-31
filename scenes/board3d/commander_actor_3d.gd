@@ -1,12 +1,11 @@
 class_name CommanderActor3D
 extends Node3D
-## A general standing on the 3D board as a little chibi officer, for the story
-## scenes: the figure `CommanderFigure3D` builds, hung on pivots named `Hips`,
+## A general standing on the 3D board for the story scenes: the officer Blender
+## built, on a skeleton, or the figure `CommanderFigure3D` builds, hung on pivots named `Hips`,
 ## `Torso`, `Head`, `ArmL`, `ArmR`, `LegL` and `LegR` (the prop under `ArmR`,
 ## at the hand), and posed by `ActorPose3D`, so a director only names a clip
 ## and a time. The figure faces local -Z, so `look_at` turns it to face.
 
-const HEIGHT := CommanderFigure3D.HEIGHT
 const PAINTED_OFFICER := &"officer"
 const ELBOW_REST := 0.12
 const ELBOW_BEND := 0.35
@@ -88,12 +87,14 @@ func pose(clip: StringName, t: float) -> void:
 ## The top of the head in the actor's own space, as posed: where an emote
 ## bubble sits and what a framing keeps in shot.
 func head_top() -> Vector3:
-	return _head_frame() * Vector3(0, CommanderFigure3D.HEAD_TOP, 0)
+	var top := CommanderFigure3D.HEAD_TOP if _skeleton == null else PaintedFigure3D.HEAD_TOP
+	return _head_frame() * Vector3(0, top, 0)
 
 
 ## Eye level in the actor's own space, as posed, for a close-up.
 func face_height() -> float:
-	return (_head_frame() * Vector3(0, CommanderFigure3D.EYE_Y, 0)).y
+	var eyes := CommanderFigure3D.EYE_Y if _skeleton == null else PaintedFigure3D.EYE_Y
+	return (_head_frame() * Vector3(0, eyes, 0)).y
 
 
 func _head_frame() -> Transform3D:
@@ -109,6 +110,9 @@ func set_hologram(tint: Color) -> void:
 	_holo = ShaderMaterial.new()
 	_holo.shader = HOLO_SHADER
 	_holo.set_shader_parameter(&"tint", tint)
+	if _painted_material != null:
+		_holo.set_shader_parameter(&"painted", true)
+		_holo.set_shader_parameter(&"paint", _painted_material.get_shader_parameter(&"paint"))
 	for shape in _meshes:
 		shape.material_override = _holo
 		shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -705,6 +705,16 @@ export-web: import
 	tools/check_web_site.py $(WEB_DIR)
 	@ls -l $(WEB_DIR) $(WEB_DIR)/play
 
+# The desktop build, drawn with Forward+. Built from any host with the export
+# templates; unsigned.
+WINDOWS_DIR ?= build/windows
+export-windows: import
+	$(call require-godot)
+	@mkdir -p $(WINDOWS_DIR)
+	$(GODOT) --headless --path . --export-release "Windows Desktop" \
+		$(CURDIR)/$(WINDOWS_DIR)/GridCommanders.exe
+	@ls -l $(WINDOWS_DIR)
+
 serve-web:
 	@test -f $(WEB_DIR)/index.html || { echo "$@: run make export-web first" >&2; exit 1; }
 	@echo "serving $(WEB_DIR) at http://127.0.0.1:$(WEB_PORT)/"
@@ -745,7 +755,7 @@ mobile-soak:
 	sprites-snapshot grain-census sheet-census generators-lint generators-test \
 	portraits-test portraits-lint portraits-snapshot models models-lint admin-test admin-lint \
 	web-test web-lint \
-	generators-venv portraits import campaign-difficulty export-android export-ios export-web serve-web \
+	generators-venv portraits import campaign-difficulty export-android export-ios export-web export-windows serve-web \
 	screenshot menu-screenshot gallery-screenshot editor-screenshot commander-balance difficulty-check \
 	balance-sim balance-pool bulwark-measure board-measure ai-arena arena-report arena-anchors arena-search \
 	balance-watch replay replay-report campaigns prose legibility-check legibility-ratchet legibility-baseline mobile-soak \

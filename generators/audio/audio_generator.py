@@ -2,7 +2,8 @@
 """Deterministic sound pipeline for grid_commanders.
 
 Renders the game's fourteen sound effects (autoload/sfx.gd's Sfx.NAMES
-contract) and its three looping music tracks (autoload/music.gd's Music.NAMES) as
+contract), its three looping music tracks (autoload/music.gd's Music.NAMES) and
+the 3D board's weather and water (BoardAmbience.NAMES) as
 authored recipes and song data: no RNG outside per-sound seeds, so every run
 reproduces the same bytes.
 
@@ -10,6 +11,7 @@ Outputs (under --out, default ./out):
   sfx/<name>.wav     44100 Hz mono 16-bit — drop-ins for assets/sfx/
   music/<name>.ogg   44100 Hz mono Ogg Vorbis loops — drop-ins for
                      assets/music/, an eighth of the PCM they replace
+  ambience/<name>.ogg  the same format, drop-ins for assets/ambience/
   soundboard.html    A/B audition page: the game's current sounds against
                      this run's, with the measurements beside each pair
   musicboard.html    the same for the three tracks; every player loops, so
@@ -35,7 +37,7 @@ from pathlib import Path
 
 import numpy as np
 
-from audiogen import measure, music, sfx
+from audiogen import ambience, measure, music, sfx
 from audiogen.dsp import RATE, seconds, to_int16
 from audiogen.ogg import ogg_bytes
 
@@ -74,6 +76,14 @@ def write_music(
         (out / "music" / f"{name}.ogg").write_bytes(data)
         print(f"  wrote {out / 'music' / (name + '.ogg')}")
     return arrays, encoded
+
+
+def write_ambience(out: Path, names: list[str]) -> None:
+    (out / "ambience").mkdir(parents=True, exist_ok=True)
+    for name in names:
+        path = out / "ambience" / f"{name}.ogg"
+        path.write_bytes(ogg_bytes(ambience.render(name)))
+        print(f"  wrote {path}")
 
 
 _PAGE_STYLE = (
@@ -168,11 +178,14 @@ def musicboard(
     print(f"  wrote {out / 'musicboard.html'}")
 
 
-def plan(only: list[str] | None, install: Path | None) -> tuple[list[str], list[str]]:
-    """Which effects and tracks a run covers. Raises ValueError on a bad request."""
+def plan(
+    only: list[str] | None, install: Path | None
+) -> tuple[list[str], list[str], list[str]]:
+    """Which effects, tracks and ambience a run covers. Raises ValueError on a bad
+    request."""
     if not only:
-        return list(sfx.SFX), list(music.MUSIC)
-    known = list(sfx.SFX) + list(music.MUSIC)
+        return list(sfx.SFX), list(music.MUSIC), list(ambience.AMBIENCE)
+    known = list(sfx.SFX) + list(music.MUSIC) + list(ambience.AMBIENCE)
     unknown = [name for name in only if name not in known]
     if unknown:
         raise ValueError(
@@ -187,6 +200,7 @@ def plan(only: list[str] | None, install: Path | None) -> tuple[list[str], list[
     return (
         [name for name in sfx.SFX if name in only],
         [name for name in music.MUSIC if name in only],
+        [name for name in ambience.AMBIENCE if name in only],
     )
 
 
@@ -194,6 +208,7 @@ def install(out: Path, dest: Path) -> None:
     for sub, names, suffix in (
         ("sfx", sfx.SFX, ".wav"),
         ("music", music.MUSIC, ".ogg"),
+        ("ambience", ambience.AMBIENCE, ".ogg"),
     ):
         target = dest / "assets" / sub
         if not target.is_dir():
@@ -246,7 +261,7 @@ def main() -> None:
     args = ap.parse_args()
 
     try:
-        sfx_names, music_names = plan(args.only, args.install)
+        sfx_names, music_names, ambience_names = plan(args.only, args.install)
     except ValueError as error:
         sys.exit(str(error))
 
@@ -260,6 +275,9 @@ def main() -> None:
         arrays, encoded = write_music(args.out, music_names)
         if not args.no_boards:
             musicboard(args.out, arrays, encoded, args.game)
+    if ambience_names:
+        print(f"rendering {len(ambience_names)} ambience sounds")
+        write_ambience(args.out, ambience_names)
     if args.install is not None:
         install(args.out, args.install)
 

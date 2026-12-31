@@ -17,6 +17,16 @@ const FILTER := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 const KEY_COLOUR := Color("#fff0dc")
 const FILL_COLOUR := Color("#b9cdf0")
 const AMBIENT := Color("#c2d0e6")
+## A sculpted face is lit as a portrait: a strong key, a soft fill, and a light from
+## behind each shoulder that draws the hair and the coat off the window.
+const RIM_COLOUR := Color("#dfe9ff")
+## Key, fill, rim and ambient on a painted general. The plain renderer adds its
+## lights up brighter, so it is lit by less of each.
+const CINEMATIC_LIGHT := Vector4(1.05, 0.32, 0.9, 0.4)
+const PLAIN_LIGHT := Vector4(0.58, 0.18, 0.38, 0.3)
+const RIMS: Array[Vector3] = [Vector3(-28.0, 38.0, 0.0), Vector3(-34.0, -46.0, 0.0)]
+## How the window falls away behind a painted general, from its top to its foot.
+const WINDOW_LIGHT := Vector2(1.12, 0.42)
 ## The empty seat is nobody: the plain officer as a hologram, where the pixel art
 ## draws a silhouette.
 const EMPTY_SEAT := Color("#9fb3c8")
@@ -162,7 +172,15 @@ static func _window(variant: StringName, theme: CommanderVisuals.FactionTheme) -
 	var still := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	var frame := PortraitShot3D.window(variant)
 	still.fill_rect(frame, CommanderFigure3D.INK)
-	still.fill_rect(frame.grow(-PortraitShot3D.pen(variant)), theme.color_dark)
+	var pane := frame.grow(-PortraitShot3D.pen(variant))
+	if not PaintedArt.on():
+		still.fill_rect(pane, theme.color_dark)
+		return still
+	for row in pane.size.y:
+		var fall := smoothstep(0.0, 1.0, row / float(pane.size.y))
+		var tone := theme.color_dark * lerpf(WINDOW_LIGHT.x, WINDOW_LIGHT.y, fall)
+		tone.a = 1.0
+		still.fill_rect(Rect2i(pane.position + Vector2i(0, row), Vector2i(pane.size.x, 1)), tone)
 	return still
 
 
@@ -171,21 +189,33 @@ func _environment() -> Environment:
 	env.background_mode = Environment.BG_CLEAR_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = AMBIENT
-	env.ambient_light_energy = 0.25
+	env.ambient_light_energy = _painted_light().w if PaintedArt.on() else 0.25
 	return env
 
 
+static func _painted_light() -> Vector4:
+	return CINEMATIC_LIGHT if RenderTier.cinematic() else PLAIN_LIGHT
+
+
 ## A warm key from the lens's upper left and a cool fill from the right, so the
-## flat-shaded facets read as a solid head.
+## head reads as solid; a painted figure's are stronger, and it has its rims.
 func _add_lights() -> void:
 	var key := DirectionalLight3D.new()
 	key.rotation_degrees = Vector3(-35.0, 150.0, 0.0)
 	key.light_color = KEY_COLOUR
-	key.light_energy = 0.45
+	key.light_energy = _painted_light().x if PaintedArt.on() else 0.45
 	key.shadow_enabled = true
 	_viewport.add_child(key)
 	var fill := DirectionalLight3D.new()
 	fill.rotation_degrees = Vector3(-10.0, -140.0, 0.0)
 	fill.light_color = FILL_COLOUR
-	fill.light_energy = 0.2
+	fill.light_energy = _painted_light().y if PaintedArt.on() else 0.2
 	_viewport.add_child(fill)
+	if not PaintedArt.on():
+		return
+	for turn in RIMS:
+		var rim := DirectionalLight3D.new()
+		rim.rotation_degrees = turn
+		rim.light_color = RIM_COLOUR
+		rim.light_energy = _painted_light().z
+		_viewport.add_child(rim)

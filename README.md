@@ -154,7 +154,7 @@ run asks for a new manifest instead of crying wolf.
 
 A capture launched by a script or an agent on macOS does not open that window at all: it renders
 inside a Linux container — a virtual display and Mesa's software renderer (llvmpipe, which is what
-draws for the project's `gl_compatibility` method), with the official Linux arm64 build of the same
+draws for the `gl_compatibility` method the container asks for), with the official Linux arm64 build of the same
 engine version — so nothing flashes across the desktop. On any other host a windowed launch takes
 nobody's focus, so the automatic choice is macOS-only and every other host simply renders as it
 always did. Build the image once with `make capture-image` (Docker with a linux/arm64 daemon; the
@@ -539,6 +539,21 @@ edge and 16% of the picture's area, and it does not make the type's stems more e
 is texture art, where the fractional lattice leaves 1px slivers. Neither reading is worth the screen,
 so the desktop decision is repeated rather than reopened.
 
+## Windows build
+
+`make export-windows` writes `build/windows/GridCommanders.exe` and its `.pck`, unsigned, from any
+host with the 4.7.1 export templates. This is the build with the full look: it draws with Godot's
+Forward+ renderer, where the browser, phones and the stream keep the Compatibility one.
+
+## Graphics
+
+On a desktop the 3D board is lit as a tabletop: weather that changes every three days, wet ground
+and lamps, waves, wind in the grass, a lens with real focus, and burning wrecks in the battle
+scenes. None of it is a rule — a storm slows nobody. The **Graphics** row of the main
+menu's Settings page steps **Low / Medium / High / Ultra**, remembered for this machine;
+`--graphics=ultra` and `--mood=storm` (`dawn`, `clear`, `overcast`, `golden`, `dusk`) set one launch.
+`--rendering-method gl_compatibility`, before the `--`, draws the plain look the browser has.
+
 ## Web build
 
 `make export-web` writes the browser build into `build/web/` in the layout production serves: the
@@ -850,7 +865,8 @@ straight). It opens on a blank 20x15 board you can resize as you paint, and **Op
 your own instead — or a shipped one, which opens as an untitled copy, since a name the game already
 ships is refused. The terrain palette is down the left, the owner seat, the starting army and the two size steppers down the right, and
 whichever you last picked from is the brush the next press on the board lays: arrows walk the
-cursor, Enter paints, `+`/`-` zoom, and the mouse paints a stroke while it is held. The toolbar
+cursor, Enter paints, `+`/`-` zoom, and the mouse paints a stroke while it is held. On a desktop
+the board is the 3D table a match is played on, and `V` swaps it for the flat one. The toolbar
 across the top carries **Undo**, **Redo** and **Erase**: undo steps back one whole stroke — a press,
 a drag, a resize — and Ctrl/Cmd+Z does the same, with Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y for redo;
 Erase is the brush that empties a cell entirely, its terrain, its owner and whatever stood on it
@@ -922,6 +938,9 @@ mouse, keyboard, or controller throughout.
   turn with it, so up always walks away from the camera. The **V · 3D** chip over End Turn
   and on the main menu is the same switch, remembered for this machine; `--view=2d` / `--view=3d`
   asks for a board on one launch without writing it down
+- `F9`, or the pause menu's **Photo Mode**, stops the match and hands you the lens (desktop, 3D
+  board): drag to turn, right-drag or the arrows to move, wheel to zoom, `F` for the focus, `M` for
+  the weather, `Space` to save a PNG to `Pictures/Grid Commanders`, `Esc` to go back
 - Confirm (`Enter` / `Space` / `Z`) or left-click on one of *your* units: select it and highlight
   its movement range; move the cursor within range to preview the path — a red arrow laid squarely
   along the cells the unit would walk, its head on the one it would stop on — then confirm a
@@ -1255,6 +1274,9 @@ it answers is "turn it down", not "mix it" — and **Off** mutes the bus outrigh
 a very low decibel to be inaudible. Every step lives in one table at the top of
 `autoload/settings.gd`. `--mute` silences one launch without writing anything, the same family as
 `--no-battle-anim`.
+
+The desktop 3D board also has weather to hear — wind, rain, thunder, birds, crickets and the sea —
+on the same volume.
 
 ## Campaigns
 

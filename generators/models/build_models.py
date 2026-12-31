@@ -4,7 +4,7 @@
 
 A model is a module under `modelgen/<folder>/`, and its folder is where its files
 land under `assets/models/`. A module has `build(kit)` and may have `ROLES`,
-`TEXTURE`, `NORMAL_TEXTURE`, `CAGE`, `REACH` and `rig(low)`. `ground` bakes the
+`TEXTURE`, `NORMAL_TEXTURE`, `CAGE`, `REACH`, `OVER` and `rig(low)`. `ground` bakes the
 terrain's tiles. `all` builds everything. A model that breaks `modelgen/contract.py` fails the run.
 """
 
@@ -68,6 +68,7 @@ def build(name: str, out: str, samples: int) -> list[str]:
         samples=samples,
         cage=getattr(builder, "CAGE", bake.BakeSettings.cage),
         reach=getattr(builder, "REACH", bake.BakeSettings.reach),
+        over=getattr(builder, "OVER", bake.BakeSettings.over),
     )
     bake.bake(high, low, out_dir, settings)
     bpy.data.objects.remove(high, do_unlink=True)
@@ -89,7 +90,8 @@ def build(name: str, out: str, samples: int) -> list[str]:
         filepath=os.path.join(out_dir, f"{name}.glb"),
         export_format="GLB",
         use_selection=True,
-        export_tangents=True,
+        # The engine makes a skinned mesh's own at import, to the same rule.
+        export_tangents=not rigged,
         export_normals=True,
         export_materials="NONE",
         export_yup=True,

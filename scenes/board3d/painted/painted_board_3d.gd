@@ -18,19 +18,53 @@ const CLASS_MESH := 5
 const TUFTS_PER_CELL := 22
 const FLOWERS_PER_CELL := 5
 const PEBBLES_PER_CELL := 9
-## A phone draws a third of the dressing.
+## A phone draws a third of the dressing, and Forward+ a meadow of it, up to a
+## board's worth of blades.
 const TOUCH_DENSITY := 0.34
+const MEADOW_TUFTS: Dictionary[StringName, int] = {
+	RenderTier.LOW: 40, RenderTier.MEDIUM: 90, RenderTier.HIGH: 150, RenderTier.ULTRA: 220
+}
+const MEADOW_MOST := 130000
 const TUFT_HEIGHT := 0.04
 const BLADES := 5
 
+## The dressing of the cut-in plots stood so far, by tier and ground.
+static var _plots: Dictionary[String, Array] = {}
 
-## The whole ground of `map` under `parent`.
-static func dress(parent: Node3D, map: MapData, overlay: Texture2D, fog: Texture2D) -> void:
+
+## One kind of dressing over a whole ground, ready to stand in one draw call.
+class Sown:
+	extends RefCounted
+	var multi: MultiMesh
+	var material: Material
+
+	func stand(parent: Node3D) -> void:
+		if multi == null:
+			return
+		var instance := MultiMeshInstance3D.new()
+		instance.multimesh = multi
+		instance.material_override = material
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(instance)
+
+
+## The whole ground of `map` under `parent`. `keep` holds on to the grass for the
+## next time this ground is stood, which a draft being painted never is.
+static func dress(
+	parent: Node3D, map: MapData, overlay: Texture2D, fog: Texture2D, keep := true
+) -> void:
 	var meshes := TerrainMesher3D.build(map, true)
-	_add(parent, meshes[0], _on_board(ground_material(map, false), map, overlay, fog))
-	if meshes[1] != null:
-		_add(parent, meshes[1], _on_board(ground_material(map, true), map, overlay, fog))
-	add_scenery(parent, map, overlay, fog)
+	var grounds: Array[ShaderMaterial] = []
+	for i in meshes.size():
+		if meshes[i] == null:
+			continue
+		var worn := ground_material(map, i == 1)
+		grounds.append(worn)
+		# A board nobody plays, the title's, has no marks and no fog to wear.
+		_add(parent, meshes[i], worn if fog == null else _on_board(worn, map, overlay, fog))
+	if RenderTier.cinematic():
+		round_shores(grounds, map, true)
+	add_scenery(parent, map, overlay, fog, keep)
 
 
 static func ground_material(map: MapData, water: bool) -> ShaderMaterial:
@@ -38,6 +72,9 @@ static func ground_material(map: MapData, water: bool) -> ShaderMaterial:
 	material.shader = SHADER
 	material.set_shader_parameter(&"water", water)
 	material.set_shader_parameter(&"map_cells", Vector2(map.size()))
+	if RenderTier.cinematic():
+		material.set_shader_parameter(&"land_mask", _land_mask(map))
+		material.set_shader_parameter(&"sand", load(TEXTURES % "sand"))
 	if water:
 		material.set_shader_parameter(&"land_mask", _land_mask(map))
 		return material
@@ -76,10 +113,12 @@ static func add_stand(
 
 
 ## The woods, mountains and dressing on `map`. A cut-in's plot passes no marks.
-static func add_scenery(parent: Node3D, map: MapData, overlay: Texture2D, fog: Texture2D) -> void:
+static func add_scenery(
+	parent: Node3D, map: MapData, overlay: Texture2D, fog: Texture2D, keep := true
+) -> void:
 	_add_props(parent, map, &"woods", overlay, fog)
 	_add_props(parent, map, &"mountain", overlay, fog)
-	_add_dressing(parent, map, fog)
+	_add_dressing(parent, map, fog, keep)
 
 
 static func _on_board(
@@ -90,6 +129,16 @@ static func _on_board(
 	material.set_shader_parameter(&"fog_cells", fog)
 	material.set_shader_parameter(&"map_cells", Vector2(map.size()))
 	return material
+
+
+## Hands both grounds the slide that rounds their shores. `trayed` holds the rim
+## straight for the tray round a board; a cut-in's plot runs on into its apron.
+static func round_shores(grounds: Array[ShaderMaterial], map: MapData, trayed: bool) -> void:
+	var slide := ShoreRelax3D.texture_for(map)
+	for worn in grounds:
+		worn.set_shader_parameter(&"shore_slide", slide)
+		worn.set_shader_parameter(&"rounded", true)
+		worn.set_shader_parameter(&"trayed", trayed)
 
 
 static func _add(parent: Node3D, mesh: Mesh, material: Material) -> void:
@@ -171,6 +220,8 @@ static func _add_props(
 		multi.set_instance_transform(i, _prop_place(terrain, spots[i]))
 	var neutral := CommanderVisuals.theme_for_key(CommanderVisuals.NEUTRAL_KEY)
 	var material := PaintedModels3D.material_for(folder, terrain, neutral)
+	material.set_shader_parameter(&"foliage", terrain == &"woods")
+	material.set_shader_parameter(&"crag", terrain == &"mountain")
 	if fog != null:
 		PaintedModels3D.on_board(material, overlay, fog, Vector2(map.size()))
 	var instance := MultiMeshInstance3D.new()
@@ -190,22 +241,57 @@ static func _prop_place(terrain: StringName, spot: Vector3) -> Transform3D:
 	return Transform3D(turn.scaled(Vector3.ONE * rng.randf_range(0.9, 1.08)), spot)
 
 
-static func _add_dressing(parent: Node3D, map: MapData, fog: Texture2D) -> void:
+static func _add_dressing(parent: Node3D, map: MapData, fog: Texture2D, keep: bool) -> void:
+	# A cut-in stands the same few plots over and over, each a field of blades.
+	var kept := ""
+	if keep and fog == null and RenderTier.cinematic():
+		kept = "%s:%d" % [Settings.graphics, map.source_text.hash()]
+		if _plots.has(kept):
+			for sown: Sown in _plots[kept]:
+				sown.stand(parent)
+			return
 	var tufts: Array[Transform3D] = []
 	var flowers: Array[Transform3D] = []
 	var flower_colours: Array[Color] = []
 	var pebbles: Array[Transform3D] = []
 	var density := TOUCH_DENSITY if MobileProfile.active() else 1.0
+	var per_cell := int(TUFTS_PER_CELL * density)
+	if RenderTier.cinematic():
+		per_cell = mini(MEADOW_TUFTS[Settings.graphics], MEADOW_MOST / (map.width * map.height))
 	for y in map.height:
 		for x in map.width:
 			var cell := Vector2i(x, y)
 			var id := map.terrain_at(cell).id
 			if id == &"plains" or id == &"woods" or id == &"road":
-				_scatter_cell(map, cell, id, density, tufts, flowers, flower_colours, pebbles)
+				_scatter_tufts(map, cell, per_cell, tufts)
+				_scatter_cell(map, cell, id, density, flowers, flower_colours, pebbles)
 	var cells := Vector2(map.size())
-	_add_multi(parent, _tuft_mesh(), tufts, [], fog, cells)
-	_add_multi(parent, _flower_mesh(), flowers, flower_colours, fog, cells)
-	_add_multi(parent, _pebble_mesh(), pebbles, [], fog, cells)
+	var sowings: Array[Sown] = [
+		_sow(_tuft_mesh(), tufts, [], fog, cells, 1.0),
+		_sow(_flower_mesh(), flowers, flower_colours, fog, cells, 1.0),
+		_sow(_pebble_mesh(), pebbles, [], fog, cells, 0.0),
+	]
+	for sown in sowings:
+		sown.stand(parent)
+	if kept != "":
+		_plots[kept] = sowings
+
+
+## Grass over a cell's turf, on a stream of its own so its density moves nothing
+## else that is scattered.
+static func _scatter_tufts(
+	map: MapData, cell: Vector2i, count: int, tufts: Array[Transform3D]
+) -> void:
+	var top := TerrainMesher3D.top_of(map, cell)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector3i(cell.x, cell.y, 7))
+	var turf: Array[bool] = []
+	for k in 9:
+		turf.append(not top.wet[k] and _class_of(top.colour[k], &"") != CLASS_ROAD)
+	for i in count:
+		var spot := Vector2(rng.randf(), rng.randf())
+		if turf[_square_of(spot)]:
+			tufts.append(_laid(cell, spot, rng, 0.6 + rng.randf() * 0.7))
 
 
 static func _scatter_cell(
@@ -213,7 +299,6 @@ static func _scatter_cell(
 	cell: Vector2i,
 	id: StringName,
 	density: float,
-	tufts: Array[Transform3D],
 	flowers: Array[Transform3D],
 	flower_colours: Array[Color],
 	pebbles: Array[Transform3D],
@@ -222,10 +307,6 @@ static func _scatter_cell(
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(cell)
 	var petals: Array[Color] = [Color("f4e04d"), Color("f7f3e8"), Color("e8619a"), Color("c55ee8")]
-	for i in int(TUFTS_PER_CELL * density):
-		var spot := Vector2(rng.randf(), rng.randf())
-		if _on_grass(top, spot):
-			tufts.append(_laid(cell, spot, rng, 0.75 + rng.randf() * 0.7))
 	if id == &"plains":
 		var bloom := rng.randf() < 0.5
 		for i in int(FLOWERS_PER_CELL * density):
@@ -240,10 +321,15 @@ static func _scatter_cell(
 
 
 static func _on_grass(top: TerrainMesher3D.Top, spot: Vector2) -> bool:
+	var k := _square_of(spot)
+	return not top.wet[k] and _class_of(top.colour[k], &"") != CLASS_ROAD
+
+
+## The sub-square a spot in a cell falls in, row-major.
+static func _square_of(spot: Vector2) -> int:
 	var sub_x := 0 if spot.x < 0.3 else (1 if spot.x < 0.7 else 2)
 	var sub_y := 0 if spot.y < 0.3 else (1 if spot.y < 0.7 else 2)
-	var k := sub_y * 3 + sub_x
-	return not top.wet[k] and _class_of(top.colour[k], &"") != CLASS_ROAD
+	return sub_y * 3 + sub_x
 
 
 static func _laid(
@@ -253,16 +339,17 @@ static func _laid(
 	return Transform3D(basis, Vector3(cell.x + spot.x, BoardSpace3D.LAND_TOP, cell.y + spot.y))
 
 
-static func _add_multi(
-	parent: Node3D,
+static func _sow(
 	mesh: Mesh,
 	places: Array[Transform3D],
 	colours: Array[Color],
 	fog: Texture2D,
-	cells: Vector2
-) -> void:
+	cells: Vector2,
+	sway: float
+) -> Sown:
+	var sown := Sown.new()
 	if places.is_empty():
-		return
+		return sown
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.use_colors = not colours.is_empty()
@@ -274,15 +361,14 @@ static func _add_multi(
 			multi.set_instance_color(i, colours[i])
 	var material := ShaderMaterial.new()
 	material.shader = DRESSING
+	material.set_shader_parameter(&"sway", sway)
 	if fog != null:
 		material.set_shader_parameter(&"on_board", true)
 		material.set_shader_parameter(&"fog_cells", fog)
 		material.set_shader_parameter(&"map_cells", cells)
-	var instance := MultiMeshInstance3D.new()
-	instance.multimesh = multi
-	instance.material_override = material
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(instance)
+	sown.multi = multi
+	sown.material = material
+	return sown
 
 
 ## A few blades fanned out, lit straight from above like the ground under them.

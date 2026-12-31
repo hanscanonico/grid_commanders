@@ -257,7 +257,7 @@ func _pose_hit(squad: StageSquad3D, impact: Vector2, casualty: Vector2, death: V
 
 
 func _frame_fx(t: float, eye: Vector3) -> void:
-	_fx.begin(eye)
+	_fx.begin(eye, t)
 	if _atk_style.fires():
 		var out := _volley(_atk, _def, _atk_style, _beats.atk_travel, _atk.posted)
 		out.lobbed = _result.attacker_indirect
@@ -270,6 +270,8 @@ func _frame_fx(t: float, eye: Vector3) -> void:
 		_draw_volley(back, t, _atk)
 	_draw_blast(_def, _def_plot, _beats.def_death)
 	_draw_blast(_atk, _atk_plot, _beats.atk_death)
+	CombatVolley3D.draw_wrecks(_fx, _def.wrecks(), t)
+	CombatVolley3D.draw_wrecks(_fx, _atk.wrecks(), t)
 	_fx.commit()
 
 

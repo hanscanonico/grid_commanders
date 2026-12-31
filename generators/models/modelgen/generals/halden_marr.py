@@ -2,7 +2,7 @@
 
 from .. import figure
 
-TEXTURE = 768
+TEXTURE, NORMAL_TEXTURE, CAGE, REACH, OVER = figure.BAKE
 LOOK = figure.look(
     "tan grey curly none none beard double epaulette anchor",
     age="old",
@@ -10,7 +10,8 @@ LOOK = figure.look(
     iris="blue",
     jaw="soft",
     build=1.12,
+    mantle="cape",
 )
 ROLES = figure.looks_roles(LOOK)
-rig = figure.rig_figure
+rig = figure.rigger(LOOK)
 build = figure.builder(LOOK)

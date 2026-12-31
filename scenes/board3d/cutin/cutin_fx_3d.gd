@@ -13,11 +13,24 @@ extends Node3D
 ## with them, one per side, set per frame.
 
 const LIGHT_RANGE := 4.5
+## Under Forward+ a blast burns past white and its light carries further.
+const FIRE_HEAT := 3.0
+const LIGHT_GAIN := 2.6
+const LIGHT_CARRY := 1.7
+## How far a scorch mark is laid over the ground it blackens.
+const STAIN_LIFT := 0.006
 const SOFT_SHADER := preload("res://scenes/board3d/cutin/cutin_soft_3d.gdshader")
 const FIRE_SHADER := preload("res://scenes/board3d/cutin/cutin_fire_3d.gdshader")
 ## A soft ball's facets: enough that its melting edge reads round.
 const SOFT_RINGS := 6
 const SOFT_SEGMENTS := 12
+
+const _TETRA: Array[Vector3] = [
+	Vector3(0.6, 0.45, 0.0),
+	Vector3(-0.5, 0.4, 0.45),
+	Vector3(-0.45, 0.3, -0.5),
+	Vector3(0.0, -0.6, 0.0)
+]
 
 var _solid: MeshInstance3D
 var _smoke: MeshInstance3D
@@ -27,7 +40,9 @@ var _fire_st: SurfaceTool
 var _solid_st: SurfaceTool
 var _smoke_st: SurfaceTool
 var _glow_st: SurfaceTool
-var _counts := PackedInt32Array([0, 0, 0, 0])
+var _stain: MeshInstance3D
+var _stain_st: SurfaceTool
+var _counts := PackedInt32Array([0, 0, 0, 0, 0])
 var _lights: Array[OmniLight3D] = []
 var _eye := Vector3.ZERO
 
@@ -41,23 +56,31 @@ func _init() -> void:
 	_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fire = _layer(_soft(true, 2.2))
 	_fire.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_stain = _layer(_stain_material())
+	_stain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 2:
 		var light := OmniLight3D.new()
-		light.omni_range = LIGHT_RANGE
+		light.omni_range = LIGHT_RANGE * (LIGHT_CARRY if RenderTier.cinematic() else 1.0)
 		light.light_energy = 0.0
 		light.visible = false
 		add_child(light)
 		_lights.append(light)
 
 
-## Opens a frame seen from `eye` (a stage point), which billboards face.
-func begin(eye: Vector3) -> void:
+## Opens a frame seen from `eye` (a stage point), which billboards face, at `clock`
+## on the cut-in's own clock, which the smoke and the fire boil by.
+func begin(eye: Vector3, clock: float = 0.0) -> void:
 	_eye = eye
+	for layer in [_smoke, _fire]:
+		((layer as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter(
+			&"clock", clock
+		)
+	_stain_st = MeshKit.begin()
 	_solid_st = MeshKit.begin()
 	_smoke_st = MeshKit.begin()
 	_glow_st = MeshKit.begin()
 	_fire_st = MeshKit.begin()
-	_counts = PackedInt32Array([0, 0, 0, 0])
+	_counts = PackedInt32Array([0, 0, 0, 0, 0])
 	for light in _lights:
 		light.visible = false
 
@@ -68,6 +91,7 @@ func commit() -> void:
 	_smoke.mesh = _smoke_st.commit() if _counts[1] > 0 else null
 	_glow.mesh = _glow_st.commit() if _counts[2] > 0 else null
 	_fire.mesh = _fire_st.commit() if _counts[3] > 0 else null
+	_stain.mesh = _stain_st.commit() if _counts[4] > 0 else null
 
 
 # --- primitives --------------------------------------------------------------
@@ -96,6 +120,47 @@ func solid_box(at: Vector3, dir: Vector3, size: Vector3, colour: Color) -> void:
 	_counts[0] += 1
 
 
+## A torn chunk of earth or plate: a lopsided wedge, no two of `index` alike,
+## tumbling as `spin` turns.
+func shard(at: Vector3, index: int, spin: float, size: float, colour: Color) -> void:
+	var axis := Vector3(
+		SquadFormation3D.scatter(index, 111) - 0.5,
+		SquadFormation3D.scatter(index, 112) - 0.5,
+		SquadFormation3D.scatter(index, 113) - 0.5
+	)
+	var basis := Basis(axis.normalized(), spin * (3.0 + 5.0 * SquadFormation3D.scatter(index, 114)))
+	var corners: Array[Vector3] = []
+	for k in 4:
+		var out := Vector3(
+			SquadFormation3D.scatter(index * 4 + k, 115) - 0.5,
+			SquadFormation3D.scatter(index * 4 + k, 116) - 0.5,
+			SquadFormation3D.scatter(index * 4 + k, 117) - 0.5
+		)
+		corners.append(at + basis * (_TETRA[k] + out * 0.8) * size)
+	for face: Array in [[0, 1, 2], [0, 3, 1], [1, 3, 2], [2, 3, 0]]:
+		MeshKit.tri(_solid_st, corners[face[0]], corners[face[1]], corners[face[2]], colour)
+	_counts[0] += 1
+
+
+## Scorched ground: a soft black stain lying at `at`, ragged by `index`.
+func stain(at: Vector3, radius: float, strength: float, index: int) -> void:
+	if radius <= 0.01 or strength <= 0.01:
+		return
+	var middle := at + Vector3.UP * STAIN_LIFT
+	var segments := 18
+	var rim: Array[Vector3] = []
+	for i in segments:
+		var turn := TAU * float(i) / segments
+		var reach := radius * (0.7 + 0.5 * SquadFormation3D.scatter(index * 20 + i, 121))
+		rim.append(middle + Vector3(cos(turn), 0.0, sin(turn)) * reach)
+	for i in segments:
+		for corner: Array in [[middle, strength], [rim[i], 0.0], [rim[(i + 1) % segments], 0.0]]:
+			_stain_st.set_normal(Vector3.UP)
+			_stain_st.set_color(Color(0.02, 0.017, 0.014, corner[1]))
+			_stain_st.add_vertex(corner[0])
+	_counts[4] += 1
+
+
 ## A dart: a body along `dir` with a coloured nose, for a rocket or a bomb.
 func dart(
 	at: Vector3, dir: Vector3, length: float, radius: float, body: Color, nose: Color
@@ -115,7 +180,22 @@ func streak(from: Vector3, to: Vector3, width: float, colour: Color) -> void:
 		return
 	var facing := (_eye - (from + to) * 0.5).normalized()
 	var side := along.cross(facing).normalized() * width * 0.5
-	MeshKit.quad(_glow_st, from - side, to - side, to + side, from + side, colour)
+	var tail := colour
+	if RenderTier.cinematic():
+		# Drawn to a point and dying behind the round, where a bar of light sat.
+		tail.a = 0.0
+		side *= 0.6
+	for corner: Array in [
+		[from - side * 0.3, tail],
+		[to + side, colour],
+		[to - side, colour],
+		[from - side * 0.3, tail],
+		[from + side * 0.3, tail],
+		[to + side, colour]
+	]:
+		_glow_st.set_color(corner[1])
+		_glow_st.set_normal(facing)
+		_glow_st.add_vertex(corner[0])
 	_counts[2] += 1
 
 
@@ -165,7 +245,7 @@ func light(index: int, at: Vector3, energy: float, colour: Color) -> void:
 	var lamp := _lights[index]
 	lamp.visible = true
 	lamp.position = at
-	lamp.light_energy = energy
+	lamp.light_energy = energy * (LIGHT_GAIN if RenderTier.cinematic() else 1.0)
 	lamp.light_color = colour
 
 
@@ -181,6 +261,17 @@ static func glow_material() -> StandardMaterial3D:
 	glow.cull_mode = BaseMaterial3D.CULL_DISABLED
 	glow.disable_fog = true
 	return glow
+
+
+## Scorch lies flat on the ground, lit by nothing: the vertex colour, blended.
+static func _stain_material() -> StandardMaterial3D:
+	var soot := StandardMaterial3D.new()
+	soot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	soot.vertex_color_use_as_albedo = true
+	soot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	soot.cull_mode = BaseMaterial3D.CULL_DISABLED
+	soot.render_priority = -1
+	return soot
 
 
 ## A ball with smooth normals, so the soft shader's rim falls off evenly
@@ -212,6 +303,7 @@ static func _soft(additive: bool, softness: float) -> ShaderMaterial:
 	material.set_shader_parameter(&"softness", softness)
 	material.set_shader_parameter(&"top_light", 0.0 if additive else 0.55)
 	if additive:
+		material.set_shader_parameter(&"heat", FIRE_HEAT)
 		material.render_priority = 1
 	return material
 

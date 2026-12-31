@@ -834,11 +834,12 @@ forms named in the root index are in `docs/design_record.md`.
   `follow_cursor` still steps aside by the flat board's geometry (`Board3D.screen_rect_of` is the
   cell's projected rect it can ask instead), the 3D
   heights and shapes are keyed by terrain id in `BoardSpace3D` and `TerrainMesher3D` rather than
-  by presentation keys on `TerrainType`, and the turn banner, the map editor and the menu
-  backdrop stay 2D.
+  by presentation keys on `TerrainType`, and the turn banner stays a
+  flat overlay (`TurnBanner`, a title band across the frame on the cinematic board).
 - **The painted miniatures** (no plan artifact; this entry is its record; user rulings, 2026-10-31:
   "redraw every 3D asset through Blender", painted-miniature look like a toy wargame on a tabletop,
-  balanced budget of +20–30 MB, rigged and animated, chibi generals, low dressing allowed). D1:
+  balanced budget of +20–30 MB, rigged and animated, low dressing allowed; the chibi
+  generals of that ruling are superseded by D6). D1:
   **the models are generated, and the art is committed.** `generators/models` is Python inside
   Blender 5.2: a module under `modelgen/<folder>/` is built twice, `lo` for the game and `hi` for the
   bake, and Cycles bakes a painter's recipe (`modelgen/paint.py`) onto the low copy. CI, the mini PC
@@ -859,14 +860,54 @@ forms named in the root index are in `docs/design_record.md`.
   and about which pivot (`modelgen/kit.py`), and the board or the cut-in hands over `roll`, `gait`,
   `aim` and `recoil`. A rotor stays its own part, at `AirModels3D.ROTOR_HUBS`. **A general alone is
   on a real skeleton**, posed by the same `ActorPose3D` clips as before, because their figure bends
-  at the elbow and the knee; the skeleton's rest pose keeps `CommanderFigure3D`'s landmarks, so the
-  portrait lens and every story framing still hold. D5: **the ground stays the mesher's**, so every
+  at the elbow and the knee; every bone stands upright at rest, so a clip's angles mean the same on
+  any build. D5: **the ground stays the mesher's**, so every
   map and the map editor's boards work unchanged. `PaintedBoard3D` wears its land and water in
   `painted_ground_3d.gdshader`: a top face takes a seamless baked tile from a 3x3 class lattice read
   through noise, so edges wander while the marks still read the true grid, and a vertex wander moves
   land and water together. **Dressing is flat-lit and low**: tufts, flowers and pebbles never rise
   above a unit's ankles (`PaintedBoard3D.TUFT_HEIGHT`), which is how they keep the standing-terrain
-  rule below, and a phone draws a third of them.
+  rule below, and a phone draws a third of them. D6: **a painted general is an adult officer, not a
+  chibi** (user ruling, 2026-12-31: the chibi figures were "too childish/amateurish"). They stand
+  five and a half heads tall and are **sculpted, not assembled**: `modelgen/sculpt.py` samples one
+  function twice, plain for the game and dense for the bake, and `face.py`, `hair.py` and
+  `uniform.py` are those functions. Who a general is still comes from their `CommanderLooks3D` row
+  and the few traits in their module, so the pixel portraits, the code figure and the sculpt agree.
+  The code figure keeps its own proportions for `--art=code` and the geometry suites, so the two have
+  separate landmarks: **ask `CommanderActor3D.head_top()` / `face_height()` or
+  `PortraitShot3D.head_top_y()` / `chin_y()`, never `CommanderFigure3D` for a general on screen**;
+  `PaintedFigure3D` mirrors `figure.py`'s `Body`. A general costs about 11,000 triangles, a 1024
+  paint and a 768 normal map, since only a handful are ever on screen. **Known gap**: the face is
+  painted on, so nobody blinks and no mouth moves with a line.
+- **The cinematic look** (no plan artifact; this entry is its record; user goal, 2026-12-31: "make it
+  an AAAA game") — the 3D board, its cut-ins and the title drawn with Forward+ on a desktop. Under
+  `scenes/board3d/cinematic/`, and nothing under `core/` or `ai/` learns of it. D1:
+  **`RenderTier.cinematic()` is the one switch**: Forward+ and not headless. `project.godot` names
+  Forward+ for desktop and `gl_compatibility` for web and mobile; the stream's `override.cfg` and
+  the capture container's entrypoint ask for Compatibility by name, so those four draw what they
+  drew. Shaders branch on `CURRENT_RENDERER`, GDScript on the switch. D2: **the Graphics row is a
+  tier, not switches** (`Settings.graphics`, a device preference, offered only where D1 holds);
+  `CinematicQuality` is the one statement of what a tier spends. D3: **the weather is the day's and
+  costs nothing.** `BoardMood3D.on_day` reads the board's name and the day; every board opens in
+  fair light. `BoardAtmosphere3D` owns the sun, sky, lens, rain, lamps, lightning and sound
+  (`BoardAmbience`), and hands the ground and the grass their mood through the `mood_*` shader
+  globals. No lightning on a still board, so frames repeat. D4: **the true grid does not move.**
+  `ShoreRelax3D` slides shore corners in the vertex shader by at most `MOST`; picking, marks and
+  the mesh keep the square cell, and the rim and property plinths never slide. D5: **the cut-ins
+  stay a function of the clock.** The stage wears the board's mood, its water takes the `clock`
+  uniform, and a knocked-out land vehicle stays as a burnt hull (`StageSquad3D.leaves_wrecks`)
+  where the plain look fades it. A plot's grass is sown once per ground and kept. D6: **the title
+  is a live table** (`TitleDiorama`) on `maps/title/title_board.txt`, a picture and not a map:
+  `MapCatalog` lists only the top of `maps/`. `MenuMotion` swaps it for the drifting flat board
+  with `V`, and the Menu motion preference stills either.
+  **The map editor paints on the same table** (`EditorTable3D`, under `EditorBoard`'s cursor and
+  marks, `V` for the flat miniature): buildings and units swap as they are painted, and the ground,
+  one mesh costing 60 ms on a small board and 400 ms on the largest, is cut again when the brush
+  rests, painted cells wearing their flat tile until then. `BoardSpace3D.pick_along` is the one ray
+  walk both boards pick by. D7: **photo mode stops the tree**
+  (`PhotoMode3D`, `F9` or the pause row) and moves only the lens and the light. **Known gaps**: the
+  look is measured on one desktop GPU; the cut-in's shards and lettering are shared with
+  Compatibility, so those changed on the web too; macOS and Linux have no export preset.
 - **3D commander portraits** (user request, 2026-10-01: "create portraits in 3D for 3D modes") —
   while `Settings.board_3d` is on, every field that shows a general draws a 3D still of their
   figure instead of the pixel bust. **One provider, one seam**: `CommanderPortraits3D`

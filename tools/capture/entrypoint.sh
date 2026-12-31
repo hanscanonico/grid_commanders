@@ -23,4 +23,7 @@ for arg in "$@"; do
 done
 
 # -a, so two captures can run at once.
-exec xvfb-run -a -s "-screen 0 1920x1080x24" godot "$@"
+# The desktop game draws with Forward+, which llvmpipe cannot; a capture here keeps
+# the renderer the web build uses.
+exec xvfb-run -a -s "-screen 0 1920x1080x24" \
+	godot --rendering-method gl_compatibility "$@"

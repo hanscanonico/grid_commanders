@@ -41,7 +41,7 @@ func _ready() -> void:
 
 
 func _draw() -> void:
-	var font := get_theme_font(&"font", &"Label")
+	var font := UiTheme.stat(true)
 	if plate_p > 0.0:
 		CutscenePlates.draw_frames(self, size, plate_p)
 		_draw_name_row(font, left, false)
@@ -54,7 +54,13 @@ func _draw() -> void:
 	var band := CutscenePlates.arena(size)
 	for callout in callouts:
 		CutsceneFx.draw_callout(
-			self, font, callout.at, callout.amount, callout.tag, callout.progress, band
+			self,
+			UiTheme.display(true),
+			callout.at,
+			callout.amount,
+			callout.tag,
+			callout.progress,
+			band
 		)
 
 
