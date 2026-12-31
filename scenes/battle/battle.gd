@@ -924,25 +924,23 @@ func _handle_map_action(action: StringName) -> void:
 		return
 	if await BattleCampaign.run_row(self, action):
 		return  # Briefing and Objectives: the campaign's rows are the campaign's
-	if action == &"auto":
-		_menu_context = &"auto"
-		_battle_auto.take_row()
-		return
-	if action == &"save":
-		exit.save_match()
-		return
-	if action == &"save_and_quit":
-		exit.save_and_leave()
-		return
-	if action == &"quit":
-		# The context is Battle's to set — it is what routes the rows that come back
-		# — and the confirmation itself is BattleExit's, like the leaving behind it.
-		_menu_context = &"abandon"
-		exit.confirm_abandon()
-		return
-	if action != &"end_turn":
-		return
-	_request_end_turn()
+	match action:
+		&"auto":
+			_menu_context = &"auto"
+			_battle_auto.take_row()
+		&"photo":
+			view.board_3d.photograph()
+		&"save":
+			exit.save_match()
+		&"save_and_quit":
+			exit.save_and_leave()
+		&"quit":
+			# The context is Battle's to set — it is what routes the rows that come back
+			# — and the confirmation itself is BattleExit's, like the leaving behind it.
+			_menu_context = &"abandon"
+			exit.confirm_abandon()
+		&"end_turn":
+			_request_end_turn()
 
 
 func _request_end_turn() -> void:

@@ -32,7 +32,7 @@ hand them, so a match starts here the way the command line starts it.
 | `MatchConfig`'s staging | `test_match_config.gd` | reachable without a scene, and where `take()` clearing is held |
 | `CommanderPicks` (`scenes/common/`) | `test_commander_picks.gd` | the one rule that a general commands a single army, stated Node-free and database-free so the picker, the menu adapter and `--co=` all inherit it rather than each restating it |
 | `BattleSetup` | `test_seats_flag.gd`, `test_sides_flag.gd`, `test_resume_setup.gd`, `test_launch_failure.gd` | takes a request and the databases, hands back plain simulation objects with no `Node` and no scene path |
-| `Settings` | `test_audio_settings.gd`, `test_settings_pin.gd`, `test_end_turn_confirm.gd`, `test_menu_animations.gd`, `test_fullscreen_setting.gd`, `test_board_view_setting.gd` | `--speed=`, `--mute`, `--no-battle-anim` and `--view=` are launch flags this autoload owns, and `pin` is what a captured frame depends on; the volume ladder (`VOLUME_STEPS`, `volume_index`) is static and pure, and every preference case runs on a fresh `autoload/settings.gd` instance rather than the singleton, so nothing here writes `user://settings.cfg` |
+| `Settings` | `test_audio_settings.gd`, `test_settings_pin.gd`, `test_end_turn_confirm.gd`, `test_menu_animations.gd`, `test_fullscreen_setting.gd`, `test_board_view_setting.gd`, `test_render_tier.gd` | `--speed=`, `--mute`, `--no-battle-anim` and `--view=` are launch flags this autoload owns, and `pin` is what a captured frame depends on; the volume ladder (`VOLUME_STEPS`, `volume_index`) is static and pure, and every preference case runs on a fresh `autoload/settings.gd` instance rather than the singleton, so nothing here writes `user://settings.cfg` |
 
 ## The autoloads a headless run already stands up
 
@@ -57,6 +57,10 @@ suites pin.
 |---|---|---|
 | `TransitionInput` | `test_transition_input.gd` | a pure static answer over an `InputEvent`, so the boundary convention every banner and the victory lockup obey is checked without a scene |
 | `TransitionInput`'s two `dismissed_by_*` readings | `test_page_dismissal.gd` | they also stamp the receipt on the page's viewport, so each case runs under a `SubViewport` rather than by booting a scene |
+| `RenderTier` (`scenes/common/`) | `test_render_tier.gd` | the Graphics ladder and what a headless run answers, Node-free statics every cinematic branch asks |
+| `BoardMood3D`, `BoardAmbience.levels_for` / `sea_share` (`scenes/board3d/cinematic/`) | `test_board_mood_3d.gd` | which weather a day is seen in and what it sounds like, pure functions of a board's name, a day and a mood |
+| `EditorTable3D.framing` / `seen_at` / `hold` (`scenes/editor/`) | `test_editor_table_3d.gd` | statics over a board's size and a frame: a lens that cut a draft's corner off, or lost the cursor, would hide cells from the brush |
+| `ShoreRelax3D` (`scenes/board3d/cinematic/`) | `test_shore_relax_3d.gd` | Node-free arithmetic over a map: a shore that slid too far would take the ground from under a unit |
 | `DirectionalInput` | `test_directional_input.gd` | a pure answer over an `InputEvent` and the `InputMap`, so the one-step-per-gesture convention the board cursor and every menu obey is checked without a pad |
 | `SeatStrip.normalised_sides`, `SeatStrip.reopened_seats`, `SeatStrip.preset_matching`, `SeatStrip.presets_for`, `SeatStrip.shows_sides`, `SeatStrip.next_player`, `SeatStrip.player_label` | `test_seat_strip.gd` | the grouping and seating arithmetic a shrinking roster runs through, which Mode a table is and where a seat's selector goes next are static and pure, so they are checked without building the strip |
 | `SeatGenerals` (`RefCounted`) | `test_seat_generals.gd` | the seat strip's general column without its widgets: which picks survive a smaller board and which reach the match, over a plain `Dictionary` |

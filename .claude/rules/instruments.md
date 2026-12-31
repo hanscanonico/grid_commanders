@@ -65,7 +65,7 @@ root index are in `docs/design_record.md`.
   D7 (COM-279): **a scripted capture renders off the desktop entirely.** `tools/godot_gui.sh` gains
   exactly one branch — a launch with no tty, whose engine arguments after `--` carry a
   `--screenshot=` or `--shots-dir=`, runs inside the Linux container image
-  (`tools/capture/Dockerfile`: Xvfb, Mesa's **llvmpipe** — the project renders with
+  (`tools/capture/Dockerfile`: Xvfb, Mesa's **llvmpipe** — the entrypoint asks for
   `gl_compatibility`, so that is what draws, and lavapipe is installed only for a future Vulkan
   switch — and the **official Linux arm64 build of the version the macOS binary is**, the tag
   carrying that version so a bump cannot be answered from cache; `tools/check_scripts.sh` holds that

@@ -12,9 +12,16 @@ extends Node3D
 
 ## A figure's hit flash, as emission over its own colours.
 const FLASH_ENERGY := 0.55
+## Under Forward+ an emission that strong burns a pale hull to a blank.
+const FLASH_CINEMATIC := 0.16
 const FLASH_COLOUR := Color("#fff4dc")
 ## A casualty and a wreck char toward this.
 const CHAR := Color(0.28, 0.27, 0.27)
+## What is left of a vehicle under Forward+: burnt nearly black, settled on its
+## tracks and leaning, where the plain look tips it over and fades it out.
+const BURNT := Color(0.022, 0.02, 0.019)
+const WRECK_LEAN := 0.16
+const WRECK_SETTLE := 0.06
 const ROTOR_SPIN := 26.0
 ## How much of a shot's kick the gun itself takes back, on a painted model; how
 ## fast its soldiers march in; how far its wheels roll on the way.
@@ -113,7 +120,7 @@ func pose() -> void:
 	var pitch := SquadFormation3D.aim_pitch(aim, aim_pitch)
 	for slot in posted:
 		var run := SquadFormation3D.casualty_run(casualty, slot, standing, posted)
-		var fall := SquadFormation3D.topple(run, domain)
+		var fall := _wreck(run, slot) if leaves_wrecks() else SquadFormation3D.topple(run, domain)
 		var progress := SquadFormation3D.march_progress(arrive, slot, on_foot)
 		var local := SquadFormation3D.slot_point(slot, posted, _spacing, _plot.spread)
 		local += SquadFormation3D.arrive_offset(progress, reach, domain, on_foot)
@@ -132,9 +139,36 @@ func pose() -> void:
 			nose -= tip
 		figure.rotation = Vector3(roll, 0.0 if facing > 0.0 else PI, nose)
 		figure.scale = Vector3.ONE * _scale
-		figure.visible = fall.w > 0.0 and alpha > 0.0
-		_paint(slot, fall.w * alpha, maxf(char_by, run * 0.8))
+		var left := 1.0 if leaves_wrecks() else alpha
+		figure.visible = fall.w > 0.0 and left > 0.0
+		_paint(slot, fall.w * left, maxf(char_by, run if leaves_wrecks() else run * 0.8))
 		UnitModels3D.turn_rotors(figure, clock * ROTOR_SPIN)
+
+
+## Whether what this squad loses stays on the field as a burnt-out hull: a land
+## vehicle, where the renderer has the smoke to stand over it.
+func leaves_wrecks() -> bool:
+	return RenderTier.cinematic() and type.domain == UnitType.LAND and not is_on_foot()
+
+
+## Where every wreck stands, in the stage's frame, and how far each has burnt.
+func wrecks() -> Array[Vector4]:
+	var found: Array[Vector4] = []
+	if not leaves_wrecks():
+		return found
+	var points := body_points()
+	for slot in posted:
+		var burnt := maxf(char_by, SquadFormation3D.casualty_run(casualty, slot, standing, posted))
+		if burnt > 0.05:
+			found.append(Vector4(points[slot].x, points[slot].y, points[slot].z, burnt))
+	return found
+
+
+## A hull's own pose as it is knocked out, in `SquadFormation3D.topple`'s terms.
+static func _wreck(run: float, slot: int) -> Vector4:
+	var hit := 1.0 - pow(1.0 - clampf(run, 0.0, 1.0), 3.0)
+	var lean := WRECK_LEAN * (SquadFormation3D.scatter(slot, 141) * 2.0 - 1.0)
+	return Vector4(0.12 * hit, WRECK_SETTLE * hit, lean * hit, 1.0)
 
 
 ## Whether this squad marches in rather than rolling, flying or sailing.
@@ -189,11 +223,13 @@ func _to_stage(local: Vector3, height: float) -> Vector3:
 
 
 func _paint(slot: int, shown: float, charred: float) -> void:
-	var tint := Color.WHITE.lerp(CHAR, clampf(charred, 0.0, 1.0))
+	var burnt := BURNT if leaves_wrecks() else CHAR
+	var tint := Color.WHITE.lerp(burnt, clampf(charred, 0.0, 1.0))
 	var lit := flash > 0.0 and slot < standing
+	var strength := FLASH_CINEMATIC if RenderTier.cinematic() else FLASH_ENERGY
 	for skin: Material in _materials[slot]:
 		ModelSkin3D.paint(skin, Color(tint, shown))
-		ModelSkin3D.flash(skin, FLASH_ENERGY * flash if lit else 0.0)
+		ModelSkin3D.flash(skin, strength * flash if lit else 0.0)
 	if PaintedArt.on():
 		var body: Material = _materials[slot][0]
 		ModelSkin3D.drive(body, &"aim", SquadFormation3D.aim_ease(aim))

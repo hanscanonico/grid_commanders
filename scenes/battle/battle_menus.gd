@@ -238,6 +238,8 @@ static func map_actions(
 		actions.append(row)
 	if commandable:
 		actions.append({"id": &"end_turn", "label": "End Turn"})
+	if Board3D.can_photograph():
+		actions.append({"id": &"photo", "label": "Photo Mode"})
 	if savable:
 		actions.append({"id": &"save", "label": "Save"})
 		actions.append({"id": &"save_and_quit", "label": "Save & Main Menu"})

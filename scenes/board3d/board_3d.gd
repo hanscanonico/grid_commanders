@@ -23,6 +23,8 @@ extends Node3D
 const BOARD_ROOT := 2
 const SOLID := 8
 const DEFAULT_BIT := 1
+## How far a story scene throws its background out of focus, against the board in play.
+const STORY_SHALLOW := 1.7
 ## The overlay texture's resolution, capped so a four-army board stays inside
 ## what a phone's GPU will allocate.
 const OVERLAY_PX_PER_CELL := 48
@@ -63,7 +65,11 @@ var _owners_dirty := true
 var _prop_material: ShaderMaterial
 var _cinema: DialogueCinema3D
 var _sun: DirectionalLight3D
+## The Forward+ look, null on a renderer that has none of it.
+var _atmosphere: BoardAtmosphere3D
 var _stage: CutinStage3D
+## The photo mode while it has the lens.
+var _photo: PhotoMode3D
 var _combat: CombatCutin3D
 var _capture: CaptureCutin3D
 var _properties: Dictionary[Vector2i, Node3D] = {}
@@ -108,7 +114,7 @@ func setup(view: BattleView) -> void:
 func _exit_tree() -> void:
 	var window := get_viewport()
 	window.canvas_cull_mask |= BOARD_ROOT
-	window.msaa_3d = Viewport.MSAA_DISABLED
+	BoardAtmosphere3D.stand_down(window)
 
 
 ## V flips the board from anywhere in the battle — a watched match, a paused one,
@@ -120,11 +126,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		event.is_action_pressed(&"toggle_view")
 		or event.is_action_pressed(&"turn_view_left")
 		or event.is_action_pressed(&"turn_view_right")
+		or event.is_action_pressed(&"photo_mode")
 	)
 	if view_key and (_cinema != null and _cinema.rolling or _stage != null and _stage.rolling):
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed(&"toggle_view"):
+	if event.is_action_pressed(&"photo_mode"):
+		photograph()
+	elif event.is_action_pressed(&"toggle_view"):
 		Settings.set_board_3d(not Settings.board_3d)
 	elif active and event.is_action_pressed(&"turn_view_left"):
 		_camera.turn(-1)
@@ -133,6 +142,25 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## Hands the lens to the player over a stopped match, where this renderer has one
+## worth handing over.
+func photograph() -> void:
+	if not (active and can_photograph()) or _photo != null:
+		return
+	_photo = PhotoMode3D.new(_camera, _atmosphere)
+	_photo.closed.connect(
+		func() -> void:
+			_photo = null
+			_cursor.visible = _view.cursor.visible
+	)
+	_cursor.visible = false
+	add_child(_photo)
+
+
+static func can_photograph() -> bool:
+	return RenderTier.cinematic() and Settings.board_3d
 
 
 ## A screen direction as a board step: up always walks away from the camera, so
@@ -158,7 +186,14 @@ func cutin_stage() -> CutinStage3D:
 		add_child(_stage)
 		var ground: Array[Material] = [ground_material(false, null, null, Vector2.ONE)]
 		_stage.setup(_camera.camera, _sun, _hud_layer(), _view.db, ground)
+		_light_stage()
 	return _stage
+
+
+## Keeps the cut-ins under the weather the board is under.
+func _light_stage() -> void:
+	if _stage != null and _atmosphere != null and _stage.mood != _atmosphere.mood:
+		_stage.mood = _atmosphere.mood
 
 
 ## The combat cut-in played on the stage, built on the first one.
@@ -189,27 +224,12 @@ func consume_cinema_press(event: InputEvent) -> bool:
 	return _cinema != null and _cinema.consume_press(event)
 
 
-## The cell under a screen point, walked down the ray from the camera until it
-## meets a cell's surface — so a click on a mountain's shoulder picks the
-## mountain, not the plain behind it. May be off the board; the caller checks.
+## The cell under a screen point. May be off the board; the caller checks.
 func pick(screen: Vector2) -> Vector2i:
 	var lens := _camera.camera
-	var from := lens.project_ray_origin(screen)
-	var along := lens.project_ray_normal(screen)
-	if along.y > -0.01:
-		return Vector2i(-1, -1)
-	var high := BoardSpace3D.PICK_CEILING + 0.02
-	var low := BoardSpace3D.SEA_TOP - 0.02
-	var t := (high - from.y) / along.y
-	var t_end := (low - from.y) / along.y
-	while t <= t_end:
-		var point := from + along * t
-		var cell := BoardSpace3D.cell_at(Vector2(point.x, point.z))
-		if point.y <= BoardSpace3D.pick_top(_map, cell):
-			return cell
-		t += 0.02
-	var floor_point := from + along * t_end
-	return BoardSpace3D.cell_at(Vector2(floor_point.x, floor_point.z))
+	return BoardSpace3D.pick_along(
+		_map, lens.project_ray_origin(screen), lens.project_ray_normal(screen)
+	)
 
 
 ## Where a cell's top-right corner lands on screen, in the terms
@@ -279,7 +299,9 @@ func _on_view_changed() -> void:
 			_stage.leave()
 	_camera.camera.current = on
 	_environment.environment = _make_environment() if on else null
-	if PaintedArt.on() and not MobileProfile.active():
+	if _atmosphere != null:
+		_atmosphere.show_on(window, _camera.camera, on)
+	elif PaintedArt.on() and not MobileProfile.active():
 		get_viewport().msaa_3d = Viewport.MSAA_4X if on else Viewport.MSAA_DISABLED
 	_overlay.render_target_update_mode = (
 		SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
@@ -313,6 +335,11 @@ func _process(delta: float) -> void:
 	if not _cinema.directs_lens():
 		_frame_lens()
 		_camera.follow(delta, focus, _view.camera.zoom.x, _view.board_camera.shake_offset)
+	if _atmosphere != null:
+		_atmosphere.change_to(_mood_today())
+		var shallow := STORY_SHALLOW if _cinema.directs_lens() else 1.0
+		_atmosphere.advance(delta, _camera.camera, _camera.pose_now().reach, shallow)
+		_light_stage()
 	_units.sync(delta, _camera.camera.global_basis)
 	_settle_properties(delta)
 	_cursor.visible = _view.cursor.visible and not _cinema.rolling and not _stage_on_air()
@@ -369,7 +396,10 @@ func _build() -> void:
 		if meshes[1] != null:
 			_add_mesh(meshes[1], _terrain_material(true))
 	_prop_material = _terrain_material(false)
-	_add_table()
+	if RenderTier.cinematic():
+		WarTable3D.lay(self, Vector2(_map.size()))
+	else:
+		_add_table()
 	_units = UnitMirror3D.new()
 	_units.map = _map
 	_units.sprites_root = _view.units_root
@@ -461,6 +491,14 @@ func _add_table() -> void:
 
 
 func _add_sun() -> void:
+	if RenderTier.cinematic():
+		_atmosphere = BoardAtmosphere3D.new()
+		add_child(_atmosphere)
+		_sun = _atmosphere.sun
+		_atmosphere.ambience.map = _map
+		_atmosphere.set_mood(_mood_today())
+		Settings.graphics_changed.connect(_on_view_changed)
+		return
 	var sun := DirectionalLight3D.new()
 	_sun = sun
 	# Low from the west-north-west, so a shadow falls to the right of what casts
@@ -472,7 +510,14 @@ func _add_sun() -> void:
 	add_child(sun)
 
 
+## The light today's board is seen in.
+func _mood_today() -> StringName:
+	return BoardAtmosphere3D.mood_for(_map.source_path, _view.game.day if _view.game != null else 1)
+
+
 func _make_environment() -> Environment:
+	if _atmosphere != null:
+		return _atmosphere.environment
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = BACKGROUND
@@ -516,6 +561,8 @@ func _refresh_owners() -> void:
 		building.position = Vector3(centre.x, BoardSpace3D.LAND_TOP, centre.y)
 		add_child(building)
 		_properties[cell] = building
+		if _atmosphere != null:
+			_atmosphere.lamps.hold(cell, row != SideIdentity.NEUTRAL_ROW)
 
 
 ## Lowers each property a unit is seen on and raises it again once it leaves.

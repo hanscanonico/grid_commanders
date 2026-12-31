@@ -13,7 +13,17 @@ const FIRE_DEEP := Color("#e0501c")
 const SMOKE := Color("#66646a")
 const SMOKE_LIGHT := Color("#8d8a88")
 const SMOKE_WARM := Color("#5a3f2e")
-const DUST := Color("#a48762")
+const DUST := Color("#8f7a5c")
+## What a burst throws up: turned earth, and the plate it tore off.
+const SOIL := Color("#30271d")
+const PLATE := Color("#2c2d31")
+const EMBER := Color("#ffb45a")
+const SOOT := Color("#2b2829")
+const WRECK_PUFFS := 15
+## How far under a hull's middle the ground it burns on is.
+const WRECK_FOOT := 0.27
+## How long a scorch mark takes to spread under a burst, as a share of its life.
+const SCORCH_IN := 0.2
 const SPRAY := Color("#eef7ff")
 ## Thrown water is blended, not added, and a shade of the sea: a column of
 ## pure white over bright water saturated into a blank.
@@ -233,13 +243,17 @@ static func _burst(
 		if v.wet:
 			fx.smoke_ball(chip, radius * 0.09, Color(SPLASH, 0.7 * fade))
 		else:
-			fx.solid_box(chip, Vector3(1.0, k, 0.5), Vector3.ONE * radius * 0.13, DUST)
+			var size := radius * (0.08 + 0.12 * SquadFormation3D.scatter(index * 7 + k, 91))
+			fx.shard(chip, index * 7 + k, q, size, PLATE if k % 3 == 0 else SOIL)
+	if not v.wet:
+		_embers(fx, at, index, q, radius * 1.9, 9)
 	if v.airborne:
 		return
 	var base := Vector3(at.x, v.floor_y, at.z)
 	if v.wet:
 		_splash(fx, base, radius, grow, fade, index)
 	else:
+		fx.stain(base, radius * 1.1, 0.6 * minf(q / SCORCH_IN, 1.0) * minf(fade * 3.0, 1.0), index)
 		for k in 2:
 			var kick := CutinBallistics3D.puff(base, index * 3 + k + 20, q, radius)
 			fx.smoke_ball(kick, radius * (0.3 + 0.35 * grow), Color(DUST, 0.7 * fade))
@@ -275,6 +289,38 @@ static func smoke_at(q: float) -> Color:
 	return SMOKE_WARM.lerp(SMOKE, smoothstep(0.0, 0.6, q))
 
 
+## Burning flecks flung out of a blast, arcing and going out one by one.
+static func _embers(
+	fx: CutinFx3D, at: Vector3, index: int, q: float, reach: float, count: int
+) -> void:
+	for k in count:
+		var seed_by := index * 23 + k
+		var life := 0.45 + 0.55 * SquadFormation3D.scatter(seed_by, 131)
+		var p := q / life
+		if p <= 0.02 or p >= 1.0:
+			continue
+		var here := CutinBallistics3D.debris(at, seed_by, p, reach)
+		var was := CutinBallistics3D.debris(at, seed_by, maxf(p - 0.018, 0.0), reach)
+		fx.streak(was, here, 0.014, Color(EMBER, 1.0 - p * p))
+
+
+## What stands over a burnt-out hull at `t`: a flame licking at it and a column of
+## black smoke leaning off on the wind.
+static func draw_wrecks(fx: CutinFx3D, wrecks: Array[Vector4], t: float) -> void:
+	for i in wrecks.size():
+		var at := Vector3(wrecks[i].x, wrecks[i].y, wrecks[i].z)
+		var burnt := wrecks[i].w
+		for k in WRECK_PUFFS:
+			var climb := fposmod(t * 0.55 + float(k) / WRECK_PUFFS + i * 0.37, 1.0)
+			var drift := Vector3(0.55 * climb * climb, 0.12 + 1.7 * climb, -0.12 * climb)
+			drift.x += 0.09 * sin(climb * 7.0 + i)
+			var dense := burnt * smoothstep(0.0, 0.14, climb) * (1.0 - climb)
+			fx.smoke_ball(at + drift, 0.13 + 0.42 * climb, Color(SOOT, 0.72 * dense))
+		var lick := 0.75 + 0.25 * sin(t * 23.0 + i * 2.0)
+		fx.glow_ball(at + Vector3.UP * 0.12, 0.2 * burnt * lick, Color(FIRE, 0.8 * burnt))
+		fx.stain(Vector3(at.x, at.y - WRECK_FOOT, at.z), 0.95 * burnt, 0.75, i + 60)
+
+
 static func _sparks(fx: CutinFx3D, v: Volley, at: Vector3, q: float, index: int) -> void:
 	for k in 4:
 		var turn := TAU * SquadFormation3D.scatter(index * 4 + k, 81)
@@ -294,6 +340,7 @@ static func draw_blast(
 	if p <= 0.0 or p >= 1.0 or points.is_empty():
 		return
 	var middle := Vector3.ZERO
+	var dry := not wet and not airborne
 	for i in points.size():
 		middle += points[i]
 		var q := clampf((p - i * BLAST_STAGGER) / (1.0 - BLAST_STAGGER * points.size()), 0.0, 1.0)
@@ -314,7 +361,13 @@ static func draw_blast(
 			fx.smoke_ball(puff, 0.2 + 0.5 * grow, shade)
 		for k in 6:
 			var chip := CutinBallistics3D.debris(at, i * 11 + k, q, 1.2)
-			fx.solid_box(chip, Vector3(k, 1.0, 0.3), Vector3.ONE * 0.06, SHELL)
+			fx.shard(
+				chip, i * 11 + k, q, 0.05 + 0.07 * SquadFormation3D.scatter(i * 11 + k, 92), PLATE
+			)
+		_embers(fx, at, i + 40, q, 2.0, 16)
+		if dry:
+			var foot := Vector3(at.x, floor_y, at.z)
+			fx.stain(foot, 0.95, 0.8 * minf(q / SCORCH_IN, 1.0), i + 40)
 	middle /= points.size()
 	var wave := clampf(p / 0.6, 0.0, 1.0)
 	if not airborne and wave < 1.0:

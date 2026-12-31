@@ -22,20 +22,25 @@ const CLOUDS := 9
 static func build() -> Node3D:
 	var root := Node3D.new()
 	root.name = "Backdrop"
-	var dome := MeshInstance3D.new()
-	dome.mesh = _dome()
-	dome.material_override = _unlit(true)
-	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(dome)
+	var open_sky := RenderTier.cinematic()
+	if not open_sky:
+		var dome := MeshInstance3D.new()
+		dome.mesh = _dome()
+		dome.material_override = _unlit(true)
+		dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(dome)
 	var st := MeshKit.begin()
 	_hills(st)
-	if PaintedArt.on():
+	if open_sky:
+		# The sky shader draws its own clouds, and the hills stand in its haze.
+		pass
+	elif PaintedArt.on():
 		PaintedBoard3D.add_stand(root, &"cloud", _cloud_places(), true)
 	else:
 		_clouds(st)
 	var far := MeshInstance3D.new()
 	far.mesh = st.commit()
-	far.material_override = _unlit(false)
+	far.material_override = _hazed() if open_sky else _unlit(false)
 	far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(far)
 	return root
@@ -47,6 +52,14 @@ static func sky_at(rise: float) -> Color:
 	if r < 0.25:
 		return HORIZON.lerp(SKY_MID, r / 0.25)
 	return SKY_MID.lerp(SKY_TOP, (r - 0.25) / 0.75)
+
+
+## Hills under the mood's own light and haze rather than a painted distance.
+static func _hazed() -> StandardMaterial3D:
+	var material := MeshKit.vertex_material()
+	material.albedo_color = Color(0.42, 0.5, 0.42)
+	material.roughness = 1.0
+	return material
 
 
 static func _unlit(inside: bool) -> StandardMaterial3D:

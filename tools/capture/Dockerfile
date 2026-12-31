@@ -11,7 +11,7 @@ FROM debian:bookworm-slim
 # passes it from there.
 ARG GODOT_VERSION
 
-# llvmpipe (libgl1-mesa-dri) is what draws, since the project renders with
+# llvmpipe (libgl1-mesa-dri) is what draws, since the entrypoint asks for
 # gl_compatibility; lavapipe (mesa-vulkan-drivers) is here only for a future
 # switch to the Vulkan method. fontconfig earns its place too: without it every
 # glyph the project does not ship a font for is a box.

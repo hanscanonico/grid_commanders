@@ -38,6 +38,9 @@ func _ready() -> void:
 	layer = 2
 	_play.build(self, _place_layers)
 	_hud = CaptureHud.new()
+	# The flat cut-in's lettering is whatever font a Label has; this one is the game's.
+	_hud.theme = Theme.new()
+	_hud.theme.set_font(&"font", &"Label", UiTheme.stat(true))
 	_play.band.add_child(_hud)
 	_play.build_bars()
 	_play.root.hide()

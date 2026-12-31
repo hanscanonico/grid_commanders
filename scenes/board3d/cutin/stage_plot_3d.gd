@@ -51,7 +51,20 @@ var side := 1
 ## A property's buildings, the main one first — what a capture flips.
 var buildings: Array[Node3D] = []
 
+## Under Forward+ a plot's own water, which the stage runs off the cut-in's clock.
+var water: ShaderMaterial
+
+## Every ground cut so far, by its rows.
+static var _cuts: Dictionary[String, Cut] = {}
+
 var _map: MapData
+
+
+class Cut:
+	extends RefCounted
+	var meshes: Array[ArrayMesh] = []
+	var worn: Array[Material] = []
+	var water: ShaderMaterial
 
 
 ## Lays the plot out and builds it. `ground` is what the squad stands on;
@@ -72,15 +85,14 @@ func setup(
 			rows[i] = rows[i].reverse()
 	_map = MapData.parse("[terrain]\n" + "\n".join(rows), db)
 	position = Vector3(-COLUMNS if side < 0 else 0, 0.0, -SQUAD_ROW - 0.5)
-	var meshes := TerrainMesher3D.build(_map, PaintedArt.on())
-	var worn: Array[Material] = materials
+	var cut := _ground_of(_map, materials)
+	materials = cut.worn
+	water = cut.water
 	if PaintedArt.on():
-		worn = [PaintedBoard3D.ground_material(_map, false), materials[1]]
 		PaintedBoard3D.add_scenery(self, _map, null, null)
-	_add(meshes[0], worn[0])
-	if meshes[1] != null:
-		_add(meshes[1], worn[1])
-	materials = worn
+	_add(cut.meshes[0], materials[0])
+	if cut.meshes[1] != null:
+		_add(cut.meshes[1], materials[1])
 	_add_apron(rows[ROWS - 1].left(1), BACK_ROWS, APRON_FAR, materials)
 	_add_apron(rows[0].left(1), -APRON_FAR, BACK_ROWS, materials)
 	_add_far_trees(rows[0].left(1))
@@ -88,6 +100,26 @@ func setup(
 		_add_buildings(terrain.id, owner)
 	elif terrain.id == &"mountain":
 		_add_range()
+
+
+## The ground of `map`, cut and painted once and kept: a battle fights over the same
+## few grounds, and meshing one again is most of the stall a cut-in opened on.
+static func _ground_of(map: MapData, materials: Array[Material]) -> Cut:
+	var key := map.source_text
+	if _cuts.has(key):
+		return _cuts[key]
+	var cut := Cut.new()
+	cut.meshes = TerrainMesher3D.build(map, PaintedArt.on())
+	cut.worn = materials
+	if PaintedArt.on():
+		var land := PaintedBoard3D.ground_material(map, false)
+		cut.worn = [land, materials[1]]
+		if RenderTier.cinematic():
+			cut.water = PaintedBoard3D.ground_material(map, true)
+			cut.worn[1] = cut.water
+			PaintedBoard3D.round_shores([land, cut.water], map, false)
+		_cuts[key] = cut
+	return cut
 
 
 ## The rows of symbols the plot is built from, back to front, each read outward
