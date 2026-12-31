@@ -12,6 +12,9 @@ extends Control
 ## screen is therefore the board the parser makes of the file the draft saves to,
 ## autotiled coasts and all, rather than a second opinion about it.
 ##
+## Where the player's board is the 3D one the same draft is set out on
+## `EditorTable3D` instead, under the same cursor, marks and rungs.
+##
 ## The zoom is `BattleZoom`'s ladder, asked of it rather than restated: the rungs
 ## are whole numbers above a floor that frames the whole board, which is what
 ## keeps a nearest-filtered tile from dropping rows here as it does in a match.
@@ -37,6 +40,8 @@ var _units: UnitDB
 ## thumbnail is drawn from, and what the starting armies are drawn from.
 var _preview: MapData
 var _thumb: MapThumbnail
+## The draft in 3D, while that is the view, else null.
+var _table: EditorTable3D
 var _rungs := PackedFloat64Array([BattleZoom.DEFAULT_ZOOM])
 ## Which rung of `_rungs` the board stands on, and -1 for a board that has not
 ## framed itself yet: the ladder is measured against the frame, and a page one
@@ -63,6 +68,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	resized.connect(_reframe)
+	Settings.board_view_changed.connect(_take_view)
 
 
 ## Points the board at the draft it is painting, opening on the furthest-out
@@ -73,7 +79,7 @@ func show_document(doc: MapDocument, db: TerrainDB, units: UnitDB) -> void:
 	_units = units
 	_rung = -1
 	cursor_cell = Vector2i.ZERO
-	refresh()
+	_take_view()
 
 
 ## Re-reads the draft: the ladder, the scroll and every cell's art. Called after
@@ -83,7 +89,28 @@ func refresh() -> void:
 		return
 	_preview = preview_of(_doc, _db)
 	_framed_tile = 0.0
+	if _on_table():
+		_table.show_draft(_preview)
 	_reframe()
+
+
+## Stands the table up or takes it down, as the player's view asks.
+func _take_view() -> void:
+	if _doc == null:
+		return
+	if EditorTable3D.wanted() and _table == null:
+		_table = EditorTable3D.new(_identity(), _units)
+		_table.shifted.connect(queue_redraw)
+		_table.resized.connect(_reframe)
+		add_child(_table)
+	elif not EditorTable3D.wanted() and _table != null:
+		_table.queue_free()
+		_table = null
+	refresh()
+
+
+func _on_table() -> bool:
+	return _table != null and _preview != null
 
 
 ## Moves the frame over a draft that has not changed: the ladder, the scroll and
@@ -101,6 +128,11 @@ func _reframe() -> void:
 		scroll_axis(size.x, board.x, cursor_cell.x * tile, tile, _origin.x),
 		scroll_axis(size.y, board.y, cursor_cell.y * tile, tile, _origin.y)
 	)
+	_thumb.visible = not _on_table()
+	if _on_table():
+		_table.frame(cursor_cell, _rungs[_rung] / _rungs[0], false)
+		queue_redraw()
+		return
 	_thumb.position = _origin
 	_thumb.size = board
 	if tile != _framed_tile:
@@ -169,11 +201,16 @@ func tile_px() -> float:
 ## answers are the caller's to refuse — a drag that leaves the board keeps
 ## reporting where it went.
 func cell_at(point: Vector2) -> Vector2i:
+	if _on_table():
+		return _table.cell_at(point)
 	return cell_from(point, _origin, tile_px())
 
 
 func _draw() -> void:
 	if _doc == null:
+		return
+	if _on_table():
+		_draw_on_table()
 		return
 	var tile := tile_px()
 	# A draft the parser refuses has no armies to draw and still has a cursor.
@@ -186,6 +223,34 @@ func _draw() -> void:
 		draw_rect(Rect2(mark, Vector2(tile, tile)), DEFECT_INK, false, CURSOR_WIDTH)
 	var at := _origin + Vector2(cursor_cell) * tile
 	draw_rect(Rect2(at, Vector2(tile, tile)), CURSOR_INK, false, CURSOR_WIDTH)
+
+
+## The cursor and the marks lying on the table's own ground, and the tile of every
+## cell painted since that ground was last cut.
+func _draw_on_table() -> void:
+	for cell in _table.pending():
+		_draw_wash(cell)
+	for cell in _marks:
+		_draw_ring(cell, DEFECT_INK)
+	_draw_ring(cursor_cell, CURSOR_INK)
+
+
+func _draw_ring(cell: Vector2i, ink: Color) -> void:
+	var ring := _table.outline(cell)
+	ring.append(ring[0])
+	draw_polyline(ring, ink, CURSOR_WIDTH, true)
+
+
+func _draw_wash(cell: Vector2i) -> void:
+	var under := MapThumbnail.ground_region(_preview, cell)
+	var covered := under.has_area()
+	var path := MapThumbnail.ATLAS_PATH if covered else MapThumbnail.sheet_path(_preview, cell)
+	var region := under if covered else MapThumbnail.sheet_region(_preview, _identity(), cell)
+	var sheet: Texture2D = load(path)
+	var uvs := PackedVector2Array()
+	for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+		uvs.append((region.position + region.size * corner) / sheet.get_size())
+	draw_polygon(_table.outline(cell), [Color.WHITE], uvs, sheet)
 
 
 ## A starting unit, in its seat's own livery and in the footprint a match draws

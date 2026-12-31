@@ -56,6 +56,10 @@ func configure(with_brushes: bool) -> void:
 		_button("Brushes", func() -> void: brushes_asked.emit())
 	_button("Open", func() -> void: open_asked.emit())
 	_button("Save", func() -> void: save_asked.emit())
+	if EditorTable3D.offered():
+		var view := ViewChip.build(true)
+		view.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		add_child(view)
 	_headline = UiKit.micro_label("")
 	_headline.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	add_child(_headline)
