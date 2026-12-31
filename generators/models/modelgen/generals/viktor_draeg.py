@@ -2,7 +2,7 @@
 
 from .. import figure
 
-TEXTURE = 768
+TEXTURE, NORMAL_TEXTURE, CAGE, REACH, OVER = figure.BAKE
 LOOK = figure.look(
     "light grey bald eyepatch none mustache v boards medal",
     age="old",
@@ -11,7 +11,8 @@ LOOK = figure.look(
     jaw="square",
     gloves=True,
     build=1.1,
+    mantle="cape",
 )
 ROLES = figure.looks_roles(LOOK)
-rig = figure.rig_figure
+rig = figure.rigger(LOOK)
 build = figure.builder(LOOK)

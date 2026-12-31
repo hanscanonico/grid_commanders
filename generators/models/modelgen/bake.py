@@ -26,6 +26,8 @@ class BakeSettings:
     cage: float = 0.012
     reach: float = 0.03
     margin: int = 8
+    # Baked this many times larger and averaged down, so a fine edge comes out soft.
+    over: int = 1
 
 
 def _image(name: str, size: int, colorspace: str) -> bpy.types.Image:
@@ -34,6 +36,15 @@ def _image(name: str, size: int, colorspace: str) -> bpy.types.Image:
     image = bpy.data.images.new(name, size, size, alpha=False, float_buffer=False)
     image.colorspace_settings.name = colorspace
     return image
+
+
+def _shrunk(image: bpy.types.Image, size: int) -> np.ndarray:
+    """The image's pixels averaged down to `size`."""
+    wide = image.size[0]
+    pixels = np.empty(wide * wide * 4, dtype=np.float32)
+    image.pixels.foreach_get(pixels)
+    over = wide // size
+    return pixels.reshape(size, over, size, over, 4).mean((1, 3)).ravel()
 
 
 def _bake_material(low: bpy.types.Object) -> bpy.types.Material:
@@ -69,7 +80,7 @@ def _pass(
     bake.use_selected_to_active = True
     bake.cage_extrusion = settings.cage
     bake.max_ray_distance = settings.reach
-    bake.margin = settings.margin
+    bake.margin = settings.margin * settings.over
     bake.margin_type = "EXTEND"
     bake.use_clear = True
     bpy.ops.object.bake(type=kind)
@@ -80,31 +91,31 @@ def bake(high: bpy.types.Object, low: bpy.types.Object, out_dir: str, settings: 
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "GPU"
-    scene.cycles.samples = settings.samples
+    # Averaging down does the rest of the work of a sample.
+    scene.cycles.samples = max(settings.samples // settings.over**2, 1)
     scene.cycles.use_denoising = False
     material = _bake_material(low)
     name = low.name.removesuffix("_lo")
     os.makedirs(out_dir, exist_ok=True)
 
     paint.set_output(mask=False)
-    colour = _image(f"{name}_colour", settings.size, "sRGB")
+    large = settings.size * settings.over
+    colour = _image(f"{name}_colour", large, "sRGB")
     _pass(high, low, material, colour, "EMIT", settings)
 
     paint.set_output(mask=True)
-    mask = _image(f"{name}_mask", settings.size, "Non-Color")
+    mask = _image(f"{name}_mask", large, "Non-Color")
     _pass(high, low, material, mask, "EMIT", settings)
     paint.set_output(mask=False)
 
-    normal = _image(f"{name}_normal", settings.normal_size, "Non-Color")
+    normal = _image(f"{name}_normal", settings.normal_size * settings.over, "Non-Color")
     _pass(high, low, material, normal, "NORMAL", settings)
 
     paint_path = os.path.join(out_dir, f"{name}_paint.png")
     combined = bpy.data.images.new(f"{name}_paint", settings.size, settings.size, alpha=True)
     combined.colorspace_settings.name = "sRGB"
-    pixels = np.empty(settings.size * settings.size * 4, dtype=np.float32)
-    colour.pixels.foreach_get(pixels)
-    mask_pixels = np.empty_like(pixels)
-    mask.pixels.foreach_get(mask_pixels)
+    pixels = _shrunk(colour, settings.size)
+    mask_pixels = _shrunk(mask, settings.size)
     # Never zero: an empty alpha lets an image pipeline throw that pixel's RGB away.
     pixels[3::4] = MASK_FLOOR + (1.0 - MASK_FLOOR) * mask_pixels[0::4]
     combined.pixels.foreach_set(pixels)
@@ -114,6 +125,10 @@ def bake(high: bpy.types.Object, low: bpy.types.Object, out_dir: str, settings: 
     combined.save()
 
     normal_path = os.path.join(out_dir, f"{name}_normal.png")
+    if settings.over > 1:
+        even = _shrunk(normal, settings.normal_size)
+        normal.scale(settings.normal_size, settings.normal_size)
+        normal.pixels.foreach_set(even)
     normal.filepath_raw = normal_path
     normal.file_format = "PNG"
     normal.save()

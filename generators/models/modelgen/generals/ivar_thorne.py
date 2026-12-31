@@ -2,7 +2,7 @@
 
 from .. import figure
 
-TEXTURE = 768
+TEXTURE, NORMAL_TEXTURE, CAGE, REACH, OVER = figure.BAKE
 LOOK = figure.look(
     "light darkbrown long scar none beard v sash axe",
     mood="scowl",
@@ -10,7 +10,8 @@ LOOK = figure.look(
     jaw="square",
     build=1.1,
     boots="leather",
+    mantle="fur",
 )
 ROLES = figure.looks_roles(LOOK)
-rig = figure.rig_figure
+rig = figure.rigger(LOOK)
 build = figure.builder(LOOK)

@@ -2,7 +2,7 @@
 
 from .. import figure
 
-TEXTURE = 768
+TEXTURE, NORMAL_TEXTURE, CAGE, REACH, OVER = figure.BAKE
 LOOK = figure.look(
     "medium black bun none none none v bandolier baton",
     woman=True,
@@ -11,7 +11,8 @@ LOOK = figure.look(
     jaw="lean",
     gloves=True,
     build=0.94,
+    mantle="cape",
 )
 ROLES = figure.looks_roles(LOOK)
-rig = figure.rig_figure
+rig = figure.rigger(LOOK)
 build = figure.builder(LOOK)

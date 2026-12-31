@@ -32,6 +32,7 @@ class Role:
     edge: float = 1.0
     wash: float = 1.0
     roughness: float = 0.7
+    mottle: float = 1.0
 
 
 def grey(value: float) -> tuple[float, float, float]:
@@ -61,7 +62,7 @@ def _new_group() -> bpy.types.NodeTree:
     tree = bpy.data.node_groups.new(GROUP, "ShaderNodeTree")
     sock = tree.interface.new_socket
     sock("Base", in_out="INPUT", socket_type="NodeSocketColor")
-    for name in ("Team", "Chip", "Dust", "Edge", "Wash"):
+    for name in ("Team", "Chip", "Dust", "Edge", "Wash", "Mottle"):
         sock(name, in_out="INPUT", socket_type="NodeSocketFloat")
     sock("Shader", in_out="OUTPUT", socket_type="NodeSocketShader")
     nodes, links = tree.nodes, tree.links
@@ -132,13 +133,27 @@ def _new_group() -> bpy.types.NodeTree:
     marked.attribute_name = "edge"
     edge = marked.outputs["Fac"]
 
-    colour = group_in.outputs["Base"]
+    # A sculpted part shifts its own paint: `tint` holds the multiplier less one, so
+    # a part without it is left alone.
+    tinted = nodes.new("ShaderNodeAttribute")
+    tinted.attribute_type = "GEOMETRY"
+    tinted.attribute_name = "tint"
+    lift = nodes.new("ShaderNodeVectorMath")
+    lift.operation = "ADD"
+    links.new(tinted.outputs["Vector"], lift.inputs[0])
+    lift.inputs[1].default_value = (1.0, 1.0, 1.0)
+    tinting = nodes.new("ShaderNodeVectorMath")
+    tinting.operation = "MULTIPLY"
+    links.new(group_in.outputs["Base"], tinting.inputs[0])
+    links.new(lift.outputs[0], tinting.inputs[1])
+    colour = tinting.outputs[0]
 
     # The base coat is never flat: long brush strokes and a little mottling.
     strokes = noise(46.0, 4.0, (0.28, 1.0, 1.6))
     mottle = noise(16.0, 3.0)
     variation = math("ADD", math("MULTIPLY", math("SUBTRACT", strokes, 0.5), 0.2), 1.0)
     variation = math("ADD", math("MULTIPLY", math("SUBTRACT", mottle, 0.5), 0.26), variation)
+    variation = math("ADD", math("MULTIPLY", math("SUBTRACT", variation, 1.0), group_in.outputs["Mottle"]), 1.0)
     colour = _scaled(nodes, links, colour, variation)
 
     # Zenithal: the undercoat sprayed from above lifts tops and sinks flanks.
@@ -226,6 +241,7 @@ def role_materials(extra: dict[str, Role] | None = None) -> dict[str, bpy.types.
         group.inputs["Dust"].default_value = role.dust
         group.inputs["Edge"].default_value = role.edge
         group.inputs["Wash"].default_value = role.wash
+        group.inputs["Mottle"].default_value = role.mottle
         out = nodes.new("ShaderNodeOutputMaterial")
         material.node_tree.links.new(group.outputs[0], out.inputs[0])
         materials[name] = material

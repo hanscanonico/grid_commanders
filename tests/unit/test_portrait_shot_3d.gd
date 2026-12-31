@@ -30,13 +30,23 @@ func test_the_chip_shows_a_centred_square_of_the_bust_holding_the_whole_head() -
 	assert_gte(shot.end.y, chin_row, "the chin is in it")
 
 
+func after_each() -> void:
+	PaintedArt.force(false)
+
+
 func test_the_head_lands_on_its_rows_of_the_bust() -> void:
+	for painted: bool in [false, true]:
+		PaintedArt.force(painted)
+		_the_head_lands_on_its_rows()
+
+
+func _the_head_lands_on_its_rows() -> void:
 	var bust := PortraitShot3D.BUST
 	var height := PortraitShot3D.lens_height(bust)
 	var top_of_frame := PortraitShot3D.aim(bust).y + height / 2.0
 	var rows_per_unit := CommanderVisuals.PORTRAIT_SIZE.y / height
-	var hair_row := (top_of_frame - PortraitShot3D.HEAD_TOP_Y) * rows_per_unit
-	var chin_row := (top_of_frame - PortraitShot3D.CHIN_Y) * rows_per_unit
+	var hair_row := (top_of_frame - PortraitShot3D.head_top_y()) * rows_per_unit
+	var chin_row := (top_of_frame - PortraitShot3D.chin_y()) * rows_per_unit
 	assert_almost_eq(hair_row, float(PortraitShot3D.HEAD_TOP_ROW), 0.001)
 	assert_almost_eq(chin_row, float(PortraitShot3D.HEAD_TOP_ROW + PortraitShot3D.HEAD_ROWS), 0.001)
 	assert_almost_eq(PortraitShot3D.aim(bust).x, 0.0, 0.0001, "the figure stands in the middle")

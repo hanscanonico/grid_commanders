@@ -53,6 +53,8 @@ class Kit:
         self.parts: list[bpy.types.Object] = []
         self.markers: dict[str, Vector] = {}
         self.round_parts: dict[str, tuple[Vector, Vector, Vector, Vector]] = {}
+        # Parts that were unrolled as they were built (`sculpt.grid`).
+        self.mapped: set[str] = set()
         self.binders: dict[str, Callable[[Vector], dict[str, float]]] = {}
         self.boosts: dict[str, float] = {}
         self.motions: dict[str, tuple[int, float, float]] = {}
@@ -424,6 +426,8 @@ class Kit:
         bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
         mesh = joined.data
         mesh.name = joined.name
+        if not self.hi:
+            _split_wide_faces(mesh)
         bpy.ops.object.shade_smooth()
         bpy.ops.object.shade_auto_smooth(angle=math.radians(self.smooth_angle))
         # Flats stay flat under a soft bevel: the normals lean on the big faces.
@@ -449,7 +453,7 @@ class Kit:
     def _unwrap_parts(self) -> None:
         """A round part unrolls into one strip and two caps; the rest project by facing."""
         view_layer = bpy.context.view_layer
-        flat = [obj for obj in self.parts if obj.name not in self.round_parts]
+        flat = [obj for obj in self.parts if obj.name not in self.round_parts and obj.name not in self.mapped]
         for obj in self.parts:
             obj.select_set(obj in flat)
         view_layer.objects.active = flat[0]
@@ -508,6 +512,15 @@ class Kit:
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=0.012, shape_method="CONCAVE")
         bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def _split_wide_faces(mesh: bpy.types.Mesh) -> None:
+    """Cuts every face of five sides or more: tangents are defined on tris and quads alone."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(mesh)
+    bm.free()
 
 
 def _mark_edges(mesh: bpy.types.Mesh) -> None:

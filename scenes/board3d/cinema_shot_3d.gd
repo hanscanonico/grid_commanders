@@ -17,20 +17,20 @@ extends RefCounted
 ## the rest of their lines are said in. Each swings round the general from one
 ## side of the board's own bearing — `side` picks which, so two voices trade
 ## sides like a shot and its reverse — and pushes in as the line is said.
-const MEDIUM_REACH := Vector2(3.2, 2.7)
+const MEDIUM_REACH := Vector2(2.6, 2.2)
 const MEDIUM_PITCH_DEG := Vector2(15.0, 10.0)
-const MEDIUM_THIRD := 0.42
-const NEAR_REACH := Vector2(2.2, 1.9)
+const MEDIUM_THIRD := 0.34
+const NEAR_REACH := Vector2(1.5, 1.3)
 const NEAR_PITCH_DEG := Vector2(11.0, 8.0)
-const NEAR_THIRD := 0.3
+const NEAR_THIRD := 0.2
 const ACTOR_SWING_DEG := 32.0
 const ACTOR_DRIFT_DEG := 12.0
 const ACTOR_DRIFT_SECONDS := 3.5
 ## The lens looks a little over the head, so the general stands in the lower
 ## half of the frame and the window over them has the sky to stand in; the
 ## closer shot looks a little lower, or it would crop the face at the bar.
-const LOOK_AT_EYES := 1.3
-const NEAR_LOOK_AT_EYES := 1.1
+const LOOK_AT_EYES := 1.16
+const NEAR_LOOK_AT_EYES := 1.06
 ## Cells either side of straight ahead within which the board's middle picks no
 ## side for a speaker.
 const SIDE_DEAD_ZONE := 1.0

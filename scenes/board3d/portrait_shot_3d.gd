@@ -36,7 +36,7 @@ const YAW_DEG := -24.0
 const PITCH_DEG := 8.0
 ## How far from the aim the lens stands; orthographic, so only clearance.
 const LENS_DISTANCE := 2.0
-## The figure's hair top and chin, at rest, in the actor's own space.
+## The code figure's hair top and chin, at rest, in the actor's own space.
 const HEAD_PIVOT_Y := (
 	CommanderFigure3D.HIP_Y
 	+ CommanderFigure3D.PIVOTS[&"torso"].y
@@ -46,9 +46,19 @@ const HEAD_TOP_Y := HEAD_PIVOT_Y + CommanderFigure3D.HEAD_TOP
 const CHIN_Y := HEAD_PIVOT_Y + CommanderFigure3D.HEAD_Y - CommanderFigure3D.HEAD_SIZE.y / 2.0
 
 
+## The hair top of whichever figure is up.
+static func head_top_y() -> float:
+	return PaintedFigure3D.HEIGHT if PaintedArt.on() else HEAD_TOP_Y
+
+
+## The chin of whichever figure is up.
+static func chin_y() -> float:
+	return PaintedFigure3D.CHIN_Y if PaintedArt.on() else CHIN_Y
+
+
 ## World units per texel of the pixel bust.
 static func texel() -> float:
-	return (HEAD_TOP_Y - CHIN_Y) / float(HEAD_ROWS)
+	return (head_top_y() - chin_y()) / float(HEAD_ROWS)
 
 
 ## The part of the bust's grid a variant shows.
@@ -78,7 +88,7 @@ static func lens_height(variant: StringName) -> float:
 ## lens's left, so a region right of the bust's middle is at -X.
 static func aim(variant: StringName) -> Vector3:
 	var middle := Rect2(region(variant)).get_center()
-	var top := HEAD_TOP_Y + HEAD_TOP_ROW * texel()
+	var top := head_top_y() + HEAD_TOP_ROW * texel()
 	var across := (middle.x - CommanderVisuals.PORTRAIT_SIZE.x / 2.0) * texel()
 	return Vector3(-across, top - middle.y * texel(), 0.0)
 

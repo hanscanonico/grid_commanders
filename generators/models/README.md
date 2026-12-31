@@ -1,6 +1,6 @@
 # Model generator
 
-The 3D board's painted miniatures, built and baked by Python inside Blender 5.2. The art in
+The 3D board's painted miniatures, built and baked by Python inside Blender 5.2 (4.5 works too). The art in
 `assets/models/` is committed, so the game, CI and the mini PC never need Blender.
 
 ```sh
@@ -76,6 +76,21 @@ The game moves parts in its vertex shader, with no skeleton and one draw call pe
 | `ARM_A`, `ARM_B` | Swings against the legs, and lifts to fire | soldiers' arms and weapons |
 
 Axles and swings run across the model, along Blender's Y.
+
+## Generals
+
+The generals are sculpted rather than built from primitives, and there is one of each part for the
+whole cast: a general's module holds only their `Look`.
+
+- `sculpt.py` makes a part from a function of a grid. The game's copy samples it coarsely and the
+  bake's densely, so folds, strands and wrinkles need no second model. `tint` multiplies a part's
+  paint point by point.
+- `face.py` blends the skull out of simple solids and casts rays at it. Moods and jaws are tables.
+- `hair.py` lays hair over that skull, one method per style, and everything worn on the head.
+- `uniform.py` is the coat, what lies on it, the limbs and the hands. `props.py` is what they carry.
+- `figure.py` holds the proportions, the paints and the skeleton.
+
+`Body`'s heights are the game's landmarks as well (`PaintedFigure3D`). Change both together.
 
 ## Contract
 
