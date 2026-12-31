@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 import audio_generator
-from audiogen import measure, music, sfx
+from audiogen import ambience, measure, music, sfx
 from audiogen.dsp import seconds
 
 # The game's autoload/sfx.gd Sfx.NAMES, verbatim.
@@ -131,12 +131,13 @@ class Selection(unittest.TestCase):
     def test_no_only_covers_both_rosters(self):
         self.assertEqual(
             audio_generator.plan(None, None),
-            (list(sfx.SFX), list(music.MUSIC)),
+            (list(sfx.SFX), list(music.MUSIC), list(ambience.AMBIENCE)),
         )
 
     def test_only_narrows_to_the_named_sounds_and_tracks(self):
         self.assertEqual(
-            audio_generator.plan(["parade", "shot"], None), (["shot"], ["parade"])
+            audio_generator.plan(["parade", "shot", "rain"], None),
+            (["shot"], ["parade"], ["rain"]),
         )
 
     def test_an_unknown_name_is_refused_with_the_known_ones(self):

@@ -40,7 +40,11 @@ from audiogen.ogg import vendor_string  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 # Where each generated subdirectory is installed in the game.
-INSTALL_MAP = {"sfx": "assets/sfx", "music": "assets/music"}
+INSTALL_MAP = {
+    "sfx": "assets/sfx",
+    "music": "assets/music",
+    "ambience": "assets/ambience",
+}
 
 _AUDIO_SUFFIXES = (".wav", ".ogg")
 
